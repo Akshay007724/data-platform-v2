@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Platform</title>
+<style>
+  :root {
+    --bg:#0d1117;--panel:#161b22;--border:#30363d;
+    --gold:#d29922;--green:#3fb950;--red:#f85149;
+    --text:#c9d1d9;--muted:#8b949e;
+    --font:'JetBrains Mono','Fira Code',monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;}
+  nav{display:flex;align-items:center;gap:12px;padding:16px 28px;border-bottom:1px solid var(--border);}
+  .brand{color:var(--gold);font-weight:700;letter-spacing:.1em;font-size:.85rem;}
+  main{padding:28px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:20px;}
+  .card-title{font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+  .stat{font-size:2rem;font-weight:700;color:var(--gold);}
+  table{width:100%;border-collapse:collapse;margin-top:12px;}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:.75rem;}
+  th{color:var(--muted);font-weight:400;}
+  input,select,textarea{background:#21262d;border:1px solid var(--border);color:var(--text);
+    padding:8px 12px;border-radius:4px;font-family:var(--font);font-size:.8rem;width:100%;margin-bottom:8px;}
+  button{background:var(--gold);color:#000;border:none;padding:9px 20px;border-radius:4px;
+    font-family:var(--font);font-weight:700;font-size:.75rem;cursor:pointer;
+    letter-spacing:.1em;text-transform:uppercase;width:100%;}
+  button:hover{opacity:.85;}
+  pre{background:#010409;border:1px solid var(--border);border-radius:4px;padding:12px;
+    overflow:auto;font-size:.72rem;max-height:200px;color:var(--green);}
+  .ok{color:var(--green);}.err{color:var(--red);}
+</style>
+</head>
+<body>
+<nav>
+  <span class="brand">◈ DATA PLATFORM v2</span>
+  <span id="conn" style="margin-left:auto;font-size:.6rem;color:var(--muted)">connecting…</span>
+</nav>
+<main>
+
+  <div class="card">
+    <div class="card-title">Registered Datasets</div>
+    <div class="stat" id="ds-count">—</div>
+    <table>
+      <thead><tr><th>Name</th><th>Health</th><th>Kafka Lag</th></tr></thead>
+      <tbody id="ds-body"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Ingest File</div>
+    <input id="ing-name" placeholder="Dataset name">
+    <select id="ing-fmt">
+      <option value="csv">CSV</option>
+      <option value="json">JSON</option>
+      <option value="parquet">Parquet</option>
+    </select>
+    <input type="file" id="ing-file" accept=".csv,.json,.parquet">
+    <button onclick="ingestFile()">INGEST</button>
+    <pre id="ing-out" style="display:none"></pre>
+  </div>
+
+  <div class="card">
+    <div class="card-title">SQL Query</div>
+    <input id="q-ds" placeholder="Dataset name">
+    <textarea id="q-sql" rows="3">SELECT * FROM dataset LIMIT 20</textarea>
+    <button onclick="runQuery()">RUN QUERY</button>
+    <pre id="q-out" style="display:none"></pre>
+  </div>
+
+  <div class="card" style="grid-column:1/-1">
+    <div class="card-title">Pipeline Status</div>
+    <table>
+      <thead><tr><th>Dataset</th><th>Health</th><th>Lag</th><th>Last Offset</th><th>Errors</th></tr></thead>
+      <tbody id="status-body"></tbody>
+    </table>
+  </div>
+
+</main>
+<script>
+  const INGESTION_API = 'http://localhost:8001';
+  const API           = 'http://localhost:8002';
+
+  async function apiFetch(url, opts) {
+    const r = await fetch(url, opts);
+    return r.json();
+  }
+
+  function makeCell(text, cls) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    if (cls) td.className = cls;
+    return td;
+  }
+
+  function makeBadge(healthy) {
+    const span = document.createElement('span');
+    span.textContent = healthy ? 'healthy' : 'degraded';
+    span.style.cssText = healthy
+      ? 'color:#3fb950;font-size:.6rem'
+      : 'color:#f85149;font-size:.6rem';
+    const td = document.createElement('td');
+    td.appendChild(span);
+    return td;
+  }
+
+  async function refresh() {
+    try {
+      const { datasets } = await apiFetch(API + '/datasets');
+      document.getElementById('ds-count').textContent = datasets.length;
+      document.getElementById('conn').textContent = '● connected';
+      document.getElementById('conn').style.color = 'var(--green)';
+
+      const dsBody     = document.getElementById('ds-body');
+      const statusBody = document.getElementById('status-body');
+      dsBody.innerHTML = '';
+      statusBody.innerHTML = '';
+
+      for (const ds of datasets) {
+        const st = await apiFetch(API + '/pipeline/status/' + ds);
+
+        const tr1 = document.createElement('tr');
+        tr1.appendChild(makeCell(ds));
+        tr1.appendChild(makeBadge(st.healthy));
+        tr1.appendChild(makeCell(st.kafka_lag < 0 ? '—' : st.kafka_lag));
+        dsBody.appendChild(tr1);
+
+        const tr2 = document.createElement('tr');
+        tr2.appendChild(makeCell(ds));
+        tr2.appendChild(makeBadge(st.healthy));
+        tr2.appendChild(makeCell(st.kafka_lag < 0 ? '—' : String(st.kafka_lag)));
+        tr2.appendChild(makeCell(st.last_committed_offset < 0 ? '—' : String(st.last_committed_offset)));
+        tr2.appendChild(makeCell((st.errors || []).join(', ') || '—', st.errors && st.errors.length ? 'err' : ''));
+        statusBody.appendChild(tr2);
+      }
+    } catch (e) {
+      document.getElementById('conn').textContent = '● disconnected';
+      document.getElementById('conn').style.color = 'var(--red)';
+    }
+  }
+
+  async function ingestFile() {
+    const name = document.getElementById('ing-name').value.trim();
+    const fmt  = document.getElementById('ing-fmt').value;
+    const file = document.getElementById('ing-file').files[0];
+    if (!name || !file) { alert('Dataset name and file required'); return; }
+    const fd = new FormData();
+    fd.append('dataset_name', name);
+    fd.append('format', fmt);
+    fd.append('file', file);
+    const out = document.getElementById('ing-out');
+    out.style.display = 'block';
+    out.textContent = 'Ingesting…';
+    try {
+      const r = await fetch(INGESTION_API + '/ingest/upload', { method: 'POST', body: fd });
+      const data = await r.json();
+      out.textContent = JSON.stringify(data, null, 2);
+      refresh();
+    } catch (e) {
+      out.textContent = 'Error: ' + e.message;
+    }
+  }
+
+  async function runQuery() {
+    const ds  = document.getElementById('q-ds').value.trim();
+    const sql = document.getElementById('q-sql').value.trim().replace('dataset', ds);
+    const out = document.getElementById('q-out');
+    out.style.display = 'block';
+    out.textContent = 'Running…';
+    try {
+      const data = await apiFetch(API + '/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataset_name: ds, sql }),
+      });
+      out.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+      out.textContent = 'Error: ' + e.message;
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 15000);
+</script>
+</body>
+</html>
