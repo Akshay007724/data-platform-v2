@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spark-batch
+  namespace: data-platform
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: spark
+        image: data-platform/spark:latest
+        imagePullPolicy: IfNotPresent
+        command:
+        - spark-submit
+        - --packages
+        - "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.2,org.apache.hadoop:hadoop-aws:3.3.4,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0"
+        - /app/services/spark/jobs/batch_job.py
+        - --topic
+        - raw.$(DATASET_NAME)
+        - --table
+        - local.raw.$(DATASET_NAME)
+        - --schema
+        - $(SCHEMA_JSON)
+        envFrom:
+        - configMapRef:
+            name: platform-config

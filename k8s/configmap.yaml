@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-config
+  namespace: data-platform
+data:
+  MINIO_ENDPOINT: "http://minio:9000"
+  MINIO_BUCKET: "warehouse"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  ICEBERG_CATALOG_URI: "sqlite:////catalog/catalog.db"
+  ICEBERG_WAREHOUSE: "s3://warehouse/"
+  INGESTION_PORT: "8001"
+  API_PORT: "8002"

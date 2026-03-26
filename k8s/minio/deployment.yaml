@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: data-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+      - name: minio
+        image: minio/minio:RELEASE.2024-01-01T00-00-00Z
+        args: ["server", "/data", "--console-address", ":9001"]
+        env:
+        - {name: MINIO_ROOT_USER,     value: minioadmin}
+        - {name: MINIO_ROOT_PASSWORD, value: minioadmin123}
+        ports:
+        - {containerPort: 9000}
+        - {containerPort: 9001}
+        volumeMounts:
+        - {name: data, mountPath: /data}
+        readinessProbe:
+          httpGet:
+            path: /minio/health/ready
+            port: 9000
+          initialDelaySeconds: 10
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: minio-pvc
