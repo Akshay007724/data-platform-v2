@@ -1,7 +1,7 @@
-FROM bitnami/spark:3.5.1
+FROM apache/spark:3.5.1
 USER root
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# pyspark is pre-installed in the base image; only install additional deps
+RUN pip install --no-cache-dir pyarrow==15.0.0
 COPY . .
 CMD ["sleep", "infinity"]

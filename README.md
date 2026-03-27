@@ -159,7 +159,7 @@ docker compose exec spark spark-submit \
   --packages org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.2,\
 org.apache.hadoop:hadoop-aws:3.3.4,\
 org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 \
-  /app/services/spark/jobs/batch_job.py \
+  /app/jobs/batch_job.py \
   --topic raw.sales \
   --table local.raw.sales \
   --schema '{"id":"int64","name":"string","amount":"double","created_at":"timestamp"}'
@@ -167,7 +167,7 @@ org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 \
 # Streaming job (continuous, triggers every 60s)
 docker compose exec spark spark-submit \
   --packages ... \
-  /app/services/spark/jobs/streaming_job.py \
+  /app/jobs/streaming_job.py \
   --topic raw.sales \
   --table local.raw.sales \
   --schema '{"id":"int64","name":"string"}' \
@@ -219,6 +219,7 @@ kind load docker-image data-platform/frontend:latest   --name data-platform
 # Deploy
 kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/configmap.yaml
+kubectl apply -f k8s/minio/secret.yaml
 kubectl apply -f k8s/minio/
 kubectl apply -f k8s/kafka/
 kubectl apply -f k8s/ingestion/
@@ -302,3 +303,103 @@ All config is in `.env` (copy from `.env.example`):
 | `ICEBERG_CATALOG_URI`     | `sqlite:////catalog/catalog.db`  | Iceberg catalog backend |
 | `INGESTION_PORT`          | `8001`                           |                         |
 | `API_PORT`                | `8002`                           |                         |
+| `API_KEY`                 | _(unset)_                        | Enables API key auth when set (see Security) |
+| `CORS_ORIGINS`            | `*`                              | Comma-separated allowed origins |
+
+---
+
+## Security Hardening
+
+The following security fixes are applied. Some require manual steps before deploying to production.
+
+### 1. Rotate MinIO Credentials
+
+Default credentials (`minioadmin` / `minioadmin123`) must be changed before any non-local deployment.
+
+**Docker Compose:**
+```bash
+# Edit .env
+MINIO_ROOT_USER=your-access-key
+MINIO_ROOT_PASSWORD=your-strong-secret
+```
+
+**Kubernetes:**
+```bash
+# k8s/minio/secret.yaml has CHANGE_ME placeholders — replace before applying
+kubectl create secret generic minio-secret \
+  --namespace data-platform \
+  --from-literal=MINIO_ROOT_USER=your-access-key \
+  --from-literal=MINIO_ROOT_PASSWORD=your-strong-secret
+```
+
+For production, use [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets) or an external secrets manager instead of committing values to Git.
+
+---
+
+### 2. Enable API Key Authentication
+
+By default the API is open. Set `API_KEY` to enforce authentication on all endpoints.
+
+```bash
+# .env
+API_KEY=your-secret-api-key-here
+```
+
+All requests must then include the header:
+```bash
+curl -H "X-API-Key: your-secret-api-key-here" http://localhost:8002/query ...
+```
+
+Requests without the correct key receive `401 Unauthorized`.
+
+---
+
+### 3. Restrict CORS Origins
+
+Default CORS allows all origins (`*`). Restrict to your frontend domain in production:
+
+```bash
+# .env
+CORS_ORIGINS=https://your-dashboard.example.com,https://admin.example.com
+```
+
+---
+
+### 4. Persistent Catalog (Kubernetes only)
+
+The Iceberg catalog (SQLite) is stored on a PersistentVolumeClaim (`catalog-pvc`). Create it before deploying the API:
+
+```bash
+kubectl apply -f - <<EOF
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalog-pvc
+  namespace: data-platform
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+EOF
+
+# Then deploy the API
+kubectl apply -f k8s/api/
+```
+
+Without this PVC, the API deployment will stay in `Pending`.
+
+---
+
+### 5. Query Safety
+
+- Only `SELECT` statements are accepted by `/query`. Any other SQL verb returns `400 Bad Request`.
+- Queries time out after **30 seconds**.
+- File uploads are capped at **100 MB**. Larger files return `413 Request Entity Too Large`.
+- Dataset names are validated — only alphanumeric characters, `.`, `-`, and `_` are allowed.
+
+---
+
+### 6. Iceberg Partitioning
+
+Spark jobs now create Iceberg tables partitioned by `days(_ingested_at)` automatically. This enables partition pruning on date-range queries without any manual DDL changes.

@@ -10,18 +10,32 @@ spec:
       containers:
       - name: spark
         image: data-platform/spark:latest
+        # built from apache/spark:3.5.1
         imagePullPolicy: IfNotPresent
+        # Override DATASET_NAME and SCHEMA_JSON when submitting:
+        #   kubectl create job --from=job/spark-batch spark-batch-run \
+        #     --env DATASET_NAME=sales \
+        #     --env SCHEMA_JSON='{"id":"int64","name":"string"}'
         command:
         - spark-submit
         - --packages
         - "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.2,org.apache.hadoop:hadoop-aws:3.3.4,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0"
-        - /app/services/spark/jobs/batch_job.py
+        - /app/jobs/batch_job.py
         - --topic
         - raw.$(DATASET_NAME)
         - --table
         - local.raw.$(DATASET_NAME)
         - --schema
         - $(SCHEMA_JSON)
+        env:
+        # Required: set these when submitting the job
+        - {name: DATASET_NAME, value: "replace-me"}
+        - {name: SCHEMA_JSON,  value: '{"id":"int64","name":"string"}'}
         envFrom:
         - configMapRef:
             name: platform-config
+        - secretRef:
+            name: minio-secret
+        resources:
+          requests: {cpu: 500m, memory: 1Gi}
+          limits:   {cpu: 4000m, memory: 4Gi}

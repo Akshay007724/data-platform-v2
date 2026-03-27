@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analytics Studio — Data Platform v2</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0A0A0F;
+  --panel:    #12121A;
+  --panel2:   #0D0D15;
+  --border:   #1E1E2E;
+  --accent:   #00FF88;
+  --accent2:  #FF00FF;
+  --accent3:  #00D4FF;
+  --red:      #FF3366;
+  --gold:     #FFD700;
+  --purple:   #BF5FFF;
+  --text:     #E0E0E0;
+  --muted:    #4A4A6A;
+  --glow-g:   0 0 8px #00FF88, 0 0 20px rgba(0,255,136,0.4);
+  --glow-c:   0 0 8px #00D4FF, 0 0 20px rgba(0,212,255,0.4);
+  --glow-m:   0 0 8px #FF00FF, 0 0 20px rgba(255,0,255,0.4);
+}
+
+html, body {
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* SCANLINE OVERLAY */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.07) 2px,
+    rgba(0,0,0,0.07) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* NAV */
+nav {
+  height: 52px;
+  min-height: 52px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--accent);
+  box-shadow: 0 0 20px rgba(0,255,136,0.15);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 24px;
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.nav-brand {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--accent);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  text-shadow: var(--glow-g);
+  animation: glitch-brand 8s infinite;
+}
+
+@keyframes glitch-brand {
+  0%, 92%, 100% { transform: none; filter: none; }
+  93%   { transform: translateX(-2px); filter: hue-rotate(90deg); }
+  94%   { transform: translateX(2px) skewX(1deg); }
+  95%   { transform: none; filter: none; }
+  96%   { transform: translateX(-1px); filter: brightness(1.5); }
+  97%   { transform: none; }
+}
+
+.nav-links {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+}
+
+.nav-link {
+  text-decoration: none;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+  transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  background: transparent;
+}
+.nav-link:hover {
+  color: var(--accent3);
+  border-color: var(--accent3);
+  box-shadow: 0 0 12px rgba(0,212,255,0.3);
+  background: rgba(0,212,255,0.05);
+}
+.nav-link.active {
+  color: var(--accent2);
+  border-color: var(--accent2);
+  background: rgba(255,0,255,0.06);
+  box-shadow: 0 0 14px rgba(255,0,255,0.25);
+}
+
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-left: auto;
+  letter-spacing: 0.08em;
+}
+
+#conn-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+#conn-dot.ok  { background: var(--accent); box-shadow: var(--glow-g); animation: pulse-dot 2s infinite; }
+#conn-dot.err { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* APP LAYOUT */
+.app-area {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 240px;
+  min-width: 240px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-section-header {
+  padding: 10px 14px 8px;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--accent3);
+  text-transform: uppercase;
+  text-shadow: var(--glow-c);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-datasets {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.dataset-scroll {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+.dataset-scroll::-webkit-scrollbar { width: 3px; }
+.dataset-scroll::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; box-shadow: var(--glow-g); }
+
+.ds-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background 0.12s, border-left-color 0.12s;
+  border-left: 2px solid transparent;
+}
+.ds-item:hover { background: rgba(0,255,136,0.04); border-left-color: var(--accent); }
+.ds-item.active {
+  background: rgba(0,212,255,0.07);
+  border-left-color: var(--accent3);
+}
+
+.ds-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  box-shadow: var(--glow-g);
+  animation: pulse-dot 2s infinite;
+}
+
+.ds-name {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.ds-item.active .ds-name { color: var(--accent3); text-shadow: var(--glow-c); }
+
+.sidebar-refresh-btn {
+  margin: 8px 14px;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
+  color: var(--muted);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, box-shadow 0.15s;
+  flex-shrink: 0;
+}
+.sidebar-refresh-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(0,255,136,0.2);
+}
+
+.sidebar-empty {
+  padding: 16px;
+  font-size: 0.68rem;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+/* SCRAPE SECTION */
+.sidebar-scrape {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+}
+
+.scrape-body {
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scrape-input {
+  width: 100%;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent3);
+  color: var(--accent);
+  padding: 6px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.scrape-input:focus {
+  border-color: var(--accent3);
+  box-shadow: 0 0 0 1px rgba(0,212,255,0.2);
+}
+.scrape-input::placeholder { color: var(--muted); }
+
+.scrape-btn {
+  padding: 7px 12px;
+  background: transparent;
+  border: 1px solid var(--accent3);
+  clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
+  color: var(--accent3);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+  text-shadow: var(--glow-c);
+}
+.scrape-btn:hover {
+  background: rgba(0,212,255,0.08);
+  box-shadow: 0 0 16px rgba(0,212,255,0.3);
+}
+.scrape-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.scrape-status {
+  font-size: 0.65rem;
+  color: var(--muted);
+  min-height: 14px;
+  letter-spacing: 0.04em;
+}
+.scrape-status.ok  { color: var(--accent); text-shadow: var(--glow-g); }
+.scrape-status.err { color: var(--red); }
+
+/* MAIN CONTENT */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* TAB BAR */
+.tab-bar {
+  height: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--panel);
+}
+
+.tab-btn {
+  padding: 5px 16px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  clip-path: polygon(5px 0%, 100% 0%, calc(100% - 5px) 100%, 0% 100%);
+  transition: color 0.15s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active {
+  color: var(--accent2);
+  background: rgba(255,0,255,0.07);
+  border-color: var(--accent2);
+  box-shadow: 0 0 14px rgba(255,0,255,0.2);
+  text-shadow: var(--glow-m);
+}
+
+/* TAB CONTENT */
+.tab-content {
+  flex: 1;
+  overflow: hidden;
+  display: none;
+  position: relative;
+}
+.tab-content.visible { display: flex; flex-direction: column; }
+
+/* EMPTY STATE */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.empty-state-glyph {
+  font-size: 3rem;
+  opacity: 0.2;
+  color: var(--accent3);
+}
+.empty-state-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.empty-state-sub {
+  font-size: 0.7rem;
+  color: #2a2a4a;
+  letter-spacing: 0.05em;
+}
+
+/* ==================== OVERVIEW TAB ==================== */
+#tab-overview { overflow: hidden; }
+
+.overview-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* KPI ROW */
+.kpi-row {
+  flex-shrink: 0;
+  height: 90px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.kpi-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+/* HUD corner brackets on KPI cards */
+.kpi-card::before, .kpi-card::after {
+  content: '';
+  position: absolute;
+  width: 8px; height: 8px;
+  border-style: solid;
+}
+.kpi-card::before { top: 4px; left: 4px; border-width: 1px 0 0 1px; border-color: var(--muted); }
+.kpi-card::after  { bottom: 4px; right: 4px; border-width: 0 1px 1px 0; border-color: var(--muted); }
+
+.kpi-card.blue   { border-top: 1px solid var(--accent3); }
+.kpi-card.green  { border-top: 1px solid var(--accent); }
+.kpi-card.gold   { border-top: 1px solid var(--gold); }
+.kpi-card.purple { border-top: 1px solid var(--purple); }
+.kpi-card.cyan   { border-top: 1px solid var(--accent3); }
+
+.kpi-card.blue:hover   { border-color: var(--accent3); box-shadow: 0 0 20px rgba(0,212,255,0.15); }
+.kpi-card.green:hover  { border-color: var(--accent);  box-shadow: 0 0 20px rgba(0,255,136,0.15); }
+.kpi-card.gold:hover   { border-color: var(--gold);    box-shadow: 0 0 20px rgba(255,215,0,0.15); }
+.kpi-card.purple:hover { border-color: var(--purple);  box-shadow: 0 0 20px rgba(191,95,255,0.15); }
+.kpi-card.cyan:hover   { border-color: var(--accent3); box-shadow: 0 0 20px rgba(0,212,255,0.15); }
+
+.kpi-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.kpi-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-sub {
+  font-size: 0.58rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.06em;
+}
+
+/* CHARTS GRID */
+.charts-grid {
+  flex: 1;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.chart-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-top: 1px solid var(--accent3);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  min-height: 0;
+  transition: box-shadow 0.2s;
+}
+.chart-card:hover { box-shadow: 0 0 20px rgba(0,212,255,0.1); }
+
+.chart-card-header {
+  padding: 7px 12px;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent3);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  text-shadow: var(--glow-c);
+}
+
+.chart-card-body {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  padding: 8px;
+  min-height: 0;
+}
+.chart-card-body canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ==================== PROFILE TAB ==================== */
+#tab-profile { overflow-y: auto; }
+.profile-content { padding: 16px; }
+
+.profile-table-wrap {
+  border: 1px solid var(--border);
+  border-top: 1px solid var(--accent);
+  overflow: hidden;
+  box-shadow: 0 0 20px rgba(0,255,136,0.08);
+}
+
+.profile-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+}
+.profile-table th {
+  background: var(--panel2);
+  padding: 9px 14px;
+  text-align: left;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  text-shadow: var(--glow-g);
+}
+.profile-table td {
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(30,30,46,0.6);
+  color: var(--text);
+  vertical-align: middle;
+}
+.profile-table tr:last-child td { border-bottom: none; }
+.profile-table tbody tr:hover { background: rgba(0,255,136,0.03); }
+
+.col-type-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  padding: 2px 7px;
+  background: rgba(191,95,255,0.1);
+  color: var(--purple);
+  border: 1px solid rgba(191,95,255,0.25);
+}
+
+.col-class-badge {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.52rem;
+  padding: 2px 7px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.col-class-badge.numeric     { background: rgba(0,212,255,0.1);  color: var(--accent3); border: 1px solid rgba(0,212,255,0.2); }
+.col-class-badge.temporal    { background: rgba(255,215,0,0.1);  color: var(--gold);    border: 1px solid rgba(255,215,0,0.2); }
+.col-class-badge.categorical { background: rgba(255,0,255,0.1);  color: var(--accent2); border: 1px solid rgba(255,0,255,0.2); }
+.col-class-badge.boolean     { background: rgba(0,255,136,0.1);  color: var(--accent);  border: 1px solid rgba(0,255,136,0.2); }
+
+.fill-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fill-bar-track {
+  flex: 1;
+  height: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.fill-bar-fill {
+  height: 100%;
+  background: var(--accent3);
+  box-shadow: 0 0 6px var(--accent3);
+  transition: width 0.4s;
+}
+.fill-pct {
+  font-size: 0.68rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--muted);
+  min-width: 32px;
+  text-align: right;
+}
+
+.sample-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--accent3);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==================== INSIGHTS TAB ==================== */
+#tab-insights { overflow-y: auto; }
+.insights-content {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.insight-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent3);
+  padding: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  position: relative;
+}
+.insight-card:hover {
+  border-left-color: var(--accent);
+  box-shadow: 0 0 20px rgba(0,255,136,0.1);
+}
+
+.insight-icon {
+  font-size: 1.2rem;
+  flex-shrink: 0;
+  line-height: 1;
+  margin-top: 1px;
+  color: var(--accent3);
+  text-shadow: var(--glow-c);
+}
+.insight-body {}
+.insight-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.insight-text {
+  font-size: 0.7rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* ==================== SQL TAB ==================== */
+#tab-sql { overflow: hidden; }
+.sql-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.sql-textarea {
+  flex-shrink: 0;
+  min-height: 80px;
+  max-height: 200px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent3);
+  color: var(--accent);
+  padding: 10px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.sql-textarea::placeholder { color: var(--muted); }
+.sql-textarea:focus {
+  border-color: var(--accent3);
+  box-shadow: 0 0 0 1px rgba(0,212,255,0.2), inset 0 0 20px rgba(0,212,255,0.03);
+}
+
+.sql-run-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.btn-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 20px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  clip-path: polygon(7px 0%, 100% 0%, calc(100% - 7px) 100%, 0% 100%);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+  box-shadow: 0 0 12px rgba(0,255,136,0.2);
+  text-shadow: var(--glow-g);
+}
+.btn-run:hover {
+  background: rgba(0,255,136,0.1);
+  box-shadow: 0 0 24px rgba(0,255,136,0.4);
+}
+.btn-run:active { transform: scale(0.98); }
+.btn-run:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+
+.sql-hint {
+  font-size: 0.62rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.sql-results {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+.sql-results::-webkit-scrollbar { width: 3px; }
+.sql-results::-webkit-scrollbar-thumb { background: var(--accent); }
+
+/* QUERY TABLE */
+.q-table-wrap {
+  border: 1px solid var(--border);
+  border-top: 1px solid var(--accent3);
+  overflow-x: auto;
+  box-shadow: 0 0 20px rgba(0,212,255,0.08);
+}
+.q-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  min-width: 300px;
+}
+.q-table th {
+  background: var(--panel2);
+  padding: 8px 12px;
+  text-align: left;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent3);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  text-shadow: var(--glow-c);
+}
+.q-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(30,30,46,0.6);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.q-table tr:last-child td { border-bottom: none; }
+.q-table tbody tr:hover { background: rgba(0,255,136,0.03); }
+
+.row-count-badge {
+  display: inline-block;
+  background: rgba(0,255,136,0.08);
+  color: var(--accent);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 3px 10px;
+  border: 1px solid rgba(0,255,136,0.3);
+  clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
+  margin-bottom: 10px;
+  box-shadow: var(--glow-g);
+}
+
+.sql-no-results {
+  padding: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
+
+.sql-error {
+  background: var(--panel2);
+  border: 1px solid rgba(255,51,102,0.3);
+  border-left: 2px solid var(--red);
+  padding: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--red);
+  white-space: pre-wrap;
+}
+
+/* ==================== AI TAB ==================== */
+#tab-ai { overflow: hidden; }
+
+.ai-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-action-btn {
+  padding: 7px 16px;
+  background: transparent;
+  border: 1px solid var(--accent);
+  clip-path: polygon(5px 0%, 100% 0%, calc(100% - 5px) 100%, 0% 100%);
+  color: var(--accent);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+  text-shadow: var(--glow-g);
+}
+.ai-action-btn:hover {
+  background: rgba(0,255,136,0.08);
+  box-shadow: 0 0 16px rgba(0,255,136,0.3);
+}
+.ai-action-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.ai-model-badge {
+  font-size: 0.62rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+
+.ai-description-box {
+  flex-shrink: 0;
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  background: var(--panel2);
+  border-left: 2px solid var(--accent);
+  color: var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 48px;
+}
+
+.ai-qa-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+.ai-qa-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent3);
+  text-shadow: var(--glow-c);
+  text-transform: uppercase;
+}
+
+.ai-qa-input-row {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ai-qa-input {
+  flex: 1;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent3);
+  color: var(--accent);
+  padding: 7px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.ai-qa-input:focus {
+  border-color: var(--accent3);
+  box-shadow: 0 0 0 1px rgba(0,212,255,0.2);
+}
+.ai-qa-input::placeholder { color: var(--muted); }
+
+.ai-qa-history {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.ai-qa-history::-webkit-scrollbar { width: 3px; }
+.ai-qa-history::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+
+.ai-qa-entry {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ai-qa-q {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--accent3);
+  margin-bottom: 6px;
+  letter-spacing: 0.04em;
+}
+.ai-qa-q::before { content: '> '; opacity: 0.6; }
+.ai-qa-a {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--accent);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* VISUALIZE TAB */
+#tab-visualize { overflow: hidden; }
+.viz-input-row { display:flex; gap:10px; flex-shrink:0; }
+.viz-question-input {
+  flex:1; background:var(--panel2); border:1px solid var(--border);
+  border-left:2px solid var(--accent3); color:var(--accent);
+  padding:9px 12px; font-family:'JetBrains Mono',monospace; font-size:0.8rem;
+  outline:none; transition:border-color 0.15s, box-shadow 0.15s;
+}
+.viz-question-input::placeholder { color:var(--muted); }
+.viz-question-input:focus { border-color:var(--accent3); box-shadow:0 0 0 1px rgba(0,212,255,0.2); }
+.viz-sql-label {
+  font-family:'Orbitron',monospace; font-size:0.55rem; font-weight:700;
+  color:var(--muted); letter-spacing:0.1em; margin-right:8px;
+}
+.viz-sql-code {
+  font-family:'JetBrains Mono',monospace; font-size:0.68rem; color:var(--accent3);
+  white-space:pre-wrap; word-break:break-all;
+}
+.viz-insight-bar {
+  font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--accent);
+  border-left:2px solid var(--accent); padding:6px 12px;
+  background:rgba(0,255,136,0.04); flex-shrink:0;
+  text-shadow:var(--glow-g);
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">⬡ DATA PLATFORM v2</span>
+  <div class="nav-links">
+    <a href="/" class="nav-link">INGEST HUB</a>
+    <a href="/dashboard.html" class="nav-link active">ANALYTICS STUDIO</a>
+  </div>
+  <div class="nav-status">
+    <div id="conn-dot"></div>
+    <span id="conn-label">CONNECTING…</span>
+  </div>
+</nav>
+
+<div class="app-area">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section-header">DATASETS</div>
+
+    <div class="sidebar-datasets">
+      <div class="dataset-scroll" id="ds-list">
+        <div class="sidebar-empty" id="ds-empty">SCANNING…</div>
+      </div>
+      <button class="sidebar-refresh-btn" id="ds-refresh-btn">↻ REFRESH</button>
+    </div>
+
+    <div class="sidebar-scrape">
+      <div class="sidebar-section-header">SCRAPE URL</div>
+      <div class="scrape-body">
+        <input class="scrape-input" type="text" id="scrape-dataset" placeholder="Dataset name">
+        <input class="scrape-input" type="text" id="scrape-url" placeholder="URL to scrape">
+        <button class="scrape-btn" id="scrape-btn">⬡ SCRAPE</button>
+        <div class="scrape-status" id="scrape-status"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main-content">
+
+    <!-- TAB BAR -->
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="overview">OVERVIEW</button>
+      <button class="tab-btn" data-tab="profile">PROFILE</button>
+      <button class="tab-btn" data-tab="insights">INSIGHTS</button>
+      <button class="tab-btn" data-tab="sql">SQL</button>
+      <button class="tab-btn" data-tab="ai">AI</button>
+      <button class="tab-btn" data-tab="visualize">VISUALIZE</button>
+    </div>
+
+    <!-- OVERVIEW TAB -->
+    <div class="tab-content visible" id="tab-overview">
+      <div id="overview-empty" class="empty-state">
+        <div class="empty-state-glyph">⬡</div>
+        <div class="empty-state-title">SELECT A DATASET</div>
+        <div class="empty-state-sub">Choose a dataset from the sidebar to explore</div>
+      </div>
+      <div class="overview-inner" id="overview-data" style="display:none;">
+        <div class="kpi-row" id="kpi-row"></div>
+        <div class="charts-grid" id="charts-grid"></div>
+      </div>
+    </div>
+
+    <!-- PROFILE TAB -->
+    <div class="tab-content" id="tab-profile">
+      <div id="profile-empty" class="empty-state">
+        <div class="empty-state-glyph">⬡</div>
+        <div class="empty-state-title">SELECT A DATASET</div>
+        <div class="empty-state-sub">Column profile will appear here</div>
+      </div>
+      <div class="profile-content" id="profile-data" style="display:none;"></div>
+    </div>
+
+    <!-- INSIGHTS TAB -->
+    <div class="tab-content" id="tab-insights">
+      <div id="insights-empty" class="empty-state">
+        <div class="empty-state-glyph">⬡</div>
+        <div class="empty-state-title">SELECT A DATASET</div>
+        <div class="empty-state-sub">Automated insights will appear here</div>
+      </div>
+      <div class="insights-content" id="insights-data" style="display:none;"></div>
+    </div>
+
+    <!-- SQL TAB -->
+    <div class="tab-content" id="tab-sql">
+      <div class="sql-content">
+        <textarea class="sql-textarea" id="sql-input" placeholder="SELECT * FROM dataset LIMIT 20"></textarea>
+        <div class="sql-run-row">
+          <button class="btn-run" id="sql-run-btn">▶ RUN QUERY</button>
+          <span class="sql-hint">Ctrl+Enter to execute</span>
+        </div>
+        <div class="sql-results" id="sql-results">
+          <div class="sql-no-results" id="sql-placeholder" style="color:var(--muted);">AWAITING QUERY INPUT…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISUALIZE TAB -->
+    <div class="tab-content" id="tab-visualize">
+      <div id="viz-empty" class="empty-state">
+        <div class="empty-state-glyph">⬡</div>
+        <div class="empty-state-title">SELECT A DATASET</div>
+        <div class="empty-state-sub">Then ask a question to generate a chart</div>
+      </div>
+      <div id="viz-active" style="display:none; flex-direction:column; height:100%; padding:16px; gap:12px; overflow:hidden;">
+        <div class="viz-input-row">
+          <input type="text" id="viz-question" class="viz-question-input" placeholder="e.g. Show me winning numbers by year">
+          <button class="btn-run" id="viz-ask-btn">&#9654; VISUALIZE</button>
+        </div>
+        <div id="viz-sql-bar" style="display:none;">
+          <span class="viz-sql-label">SQL</span>
+          <code id="viz-sql-code" class="viz-sql-code"></code>
+        </div>
+        <div id="viz-insight-bar" style="display:none;" class="viz-insight-bar"></div>
+        <div id="viz-chart-wrap" style="display:none; flex:1; position:relative; min-height:0;">
+          <canvas id="viz-canvas"></canvas>
+        </div>
+        <div id="viz-table-wrap" style="display:none; overflow-y:auto; flex:1;"></div>
+        <div id="viz-error" style="display:none;" class="sql-error"></div>
+      </div>
+    </div>
+
+    <!-- AI TAB -->
+    <div class="tab-content" id="tab-ai">
+      <div id="ai-empty" class="empty-state">
+        <div class="empty-state-glyph">⬡</div>
+        <div class="empty-state-title">SELECT A DATASET</div>
+        <div class="empty-state-sub">AI analysis will appear here</div>
+      </div>
+      <div id="ai-data" style="display:none; flex-direction:column; height:100%; overflow:hidden;">
+        <div class="ai-toolbar">
+          <button class="ai-action-btn" id="ai-describe-btn">⬡ DESCRIBE DATASET</button>
+          <span class="ai-model-badge" id="ai-model-badge"></span>
+        </div>
+        <pre class="ai-description-box" id="ai-description-box"></pre>
+        <div class="ai-qa-section">
+          <div class="ai-qa-label">ASK A QUESTION</div>
+          <div class="ai-qa-input-row">
+            <input class="ai-qa-input" type="text" id="ai-question-input" placeholder="e.g. What trends do you see in this data?">
+            <button class="ai-action-btn" id="ai-ask-btn">⬡ ASK</button>
+          </div>
+          <div class="ai-qa-history" id="ai-qa-history"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const API   = 'http://localhost:8002';
+  const INGEST = 'http://localhost:8001';
+
+  let currentDataset = null;
+  let currentColumns = [];
+  let chartRefs = [];
+
+  // --- CONNECTION STATUS ---
+  function setConn(ok) {
+    var dot = document.getElementById('conn-dot');
+    var lbl = document.getElementById('conn-label');
+    dot.className = ok ? 'ok' : 'err';
+    lbl.textContent = ok ? 'ONLINE' : 'OFFLINE';
+  }
+
+  // --- CLASSIFY ---
+  function classify(name, type) {
+    var t = (type || '').toLowerCase();
+    var n = (name || '').toLowerCase();
+    if (t === 'boolean' || t === 'bool') return 'boolean';
+    if (['int','integer','bigint','smallint','float','double','decimal','numeric','real','number'].some(function(k){ return t.indexOf(k) !== -1; })) return 'numeric';
+    if (['date','time','timestamp','datetime'].some(function(k){ return t.indexOf(k) !== -1; })) return 'temporal';
+    if (['date','time','created','updated','at','_ts','timestamp'].some(function(k){ return n.indexOf(k) !== -1; })) return 'temporal';
+    return 'categorical';
+  }
+
+  // --- TAB SWITCHING ---
+  function initTabs() {
+    var btns = document.querySelectorAll('.tab-btn');
+    btns.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var tab = btn.getAttribute('data-tab');
+        btns.forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        var panes = document.querySelectorAll('.tab-content');
+        panes.forEach(function(p) { p.classList.remove('visible'); });
+        var pane = document.getElementById('tab-' + tab);
+        if (pane) pane.classList.add('visible');
+      });
+    });
+  }
+
+  // --- LOAD DATASETS ---
+  function loadDatasets() {
+    var list = document.getElementById('ds-list');
+    var empty = document.getElementById('ds-empty');
+    fetch(API + '/datasets/discover')
+      .then(function(r) {
+        setConn(true);
+        return r.json();
+      })
+      .then(function(data) {
+        var datasets = Array.isArray(data) ? data : (data.datasets || data.tables || []);
+        while (list.firstChild) list.removeChild(list.firstChild);
+
+        if (datasets.length === 0) {
+          var em = document.createElement('div');
+          em.className = 'sidebar-empty';
+          em.textContent = 'NO DATASETS FOUND';
+          list.appendChild(em);
+          return;
+        }
+
+        datasets.forEach(function(ds) {
+          var name = typeof ds === 'string' ? ds : (ds.name || ds.table_name || String(ds));
+          var item = document.createElement('div');
+          item.className = 'ds-item' + (name === currentDataset ? ' active' : '');
+
+          var dot = document.createElement('div');
+          dot.className = 'ds-dot';
+
+          var nm = document.createElement('span');
+          nm.className = 'ds-name';
+          nm.textContent = name;
+
+          item.appendChild(dot);
+          item.appendChild(nm);
+          item.addEventListener('click', function() { selectDataset(name); });
+          list.appendChild(item);
+        });
+      })
+      .catch(function(e) {
+        setConn(false);
+        while (list.firstChild) list.removeChild(list.firstChild);
+        var em = document.createElement('div');
+        em.className = 'sidebar-empty';
+        em.textContent = 'LOAD FAILED';
+        list.appendChild(em);
+      });
+  }
+
+  // --- SELECT DATASET ---
+  function selectDataset(name) {
+    currentDataset = name;
+
+    document.getElementById('viz-empty').style.display = 'none';
+    document.getElementById('viz-active').style.display = 'flex';
+
+    document.querySelectorAll('.ds-item').forEach(function(el) {
+      el.classList.toggle('active', el.querySelector('.ds-name').textContent === name);
+    });
+
+    chartRefs.forEach(function(c) { try { c.destroy(); } catch(e) {} });
+    chartRefs = [];
+
+    fetch(API + '/schema/' + encodeURIComponent(name))
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        var columns = data.columns || data.schema || [];
+        var rowCount = data.row_count || data.rows || 0;
+        currentColumns = columns;
+
+        var numeric     = columns.filter(function(c){ return classify(c.name, c.type) === 'numeric'; });
+        var temporal    = columns.filter(function(c){ return classify(c.name, c.type) === 'temporal'; });
+        var categorical = columns.filter(function(c){ return classify(c.name, c.type) === 'categorical'; });
+
+        renderOverview(name, columns, rowCount, numeric);
+        renderProfile(name, columns, rowCount);
+        renderInsights(name, columns, rowCount, numeric, temporal, categorical);
+        showAiPanel(true);
+
+        var sqlArea = document.getElementById('sql-input');
+        if (!sqlArea.value) sqlArea.value = 'SELECT * FROM "' + name + '" LIMIT 20';
+      })
+      .catch(function(e) {
+        console.warn('schema error', e);
+        renderOverview(name, [], 0, []);
+        renderProfile(name, [], 0);
+        renderInsights(name, [], 0, [], [], []);
+        showAiPanel(true);
+      });
+  }
+
+  // --- RENDER OVERVIEW ---
+  function renderOverview(name, columns, rowCount, numeric) {
+    document.getElementById('overview-empty').style.display = 'none';
+    document.getElementById('overview-data').style.display = 'flex';
+
+    var kpiRow = document.getElementById('kpi-row');
+    while (kpiRow.firstChild) kpiRow.removeChild(kpiRow.firstChild);
+
+    var temporal    = columns.filter(function(c){ return classify(c.name, c.type) === 'temporal'; });
+    var categorical = columns.filter(function(c){ return classify(c.name, c.type) === 'categorical'; });
+
+    var kpis = [
+      { label: 'Total Records', value: rowCount.toLocaleString(), sub: 'rows', color: 'blue' },
+      { label: 'Columns',       value: columns.length,            sub: 'fields', color: 'green' },
+      { label: 'Numeric',       value: numeric.length,            sub: 'numeric cols', color: 'gold' },
+      { label: 'Categorical',   value: categorical.length,        sub: 'text cols', color: 'purple' },
+      { label: 'Temporal',      value: temporal.length,           sub: 'date/time cols', color: 'cyan' },
+    ];
+
+    kpis.forEach(function(kpi) {
+      var card = document.createElement('div');
+      card.className = 'kpi-card ' + kpi.color;
+
+      var lbl = document.createElement('div');
+      lbl.className = 'kpi-label';
+      lbl.textContent = kpi.label;
+
+      var val = document.createElement('div');
+      val.className = 'kpi-value';
+      val.textContent = kpi.value;
+
+      var sub = document.createElement('div');
+      sub.className = 'kpi-sub';
+      sub.textContent = kpi.sub;
+
+      card.appendChild(lbl);
+      card.appendChild(val);
+      card.appendChild(sub);
+      kpiRow.appendChild(card);
+    });
+
+    renderCharts(name, columns, rowCount, numeric);
+  }
+
+  // --- CHARTS ---
+  function tryChart(fn) {
+    if (typeof Chart === 'undefined') return null;
+    try { return fn(); } catch(e) { console.warn('chart error', e); return null; }
+  }
+
+  function makeChartCard(title) {
+    var card = document.createElement('div');
+    card.className = 'chart-card';
+
+    var header = document.createElement('div');
+    header.className = 'chart-card-header';
+    header.textContent = title;
+
+    var body = document.createElement('div');
+    body.className = 'chart-card-body';
+
+    var canvas = document.createElement('canvas');
+    body.appendChild(canvas);
+    card.appendChild(header);
+    card.appendChild(body);
+    return { card: card, canvas: canvas };
+  }
+
+  function renderCharts(name, columns, rowCount, numeric) {
+    var grid = document.getElementById('charts-grid');
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+
+    var categorical = columns.filter(function(c){ return classify(c.name, c.type) === 'categorical'; });
+
+    // Cyberpunk chart defaults
+    var chartDefaults = {
+      color: '#4A4A6A',
+      borderColor: '#1E1E2E',
+      backgroundColor: 'transparent'
+    };
+
+    // Chart 1: Column composition donut
+    var c1 = makeChartCard('COLUMN COMPOSITION');
+    grid.appendChild(c1.card);
+    var numericCount = numeric.length;
+    var temporal = columns.filter(function(c){ return classify(c.name, c.type) === 'temporal'; });
+    var catCount = categorical.length;
+    var boolCount = columns.filter(function(c){ return classify(c.name, c.type) === 'boolean'; }).length;
+
+    var donutData = [], donutLabels = [], donutColors = [];
+    if (numericCount)    { donutData.push(numericCount);    donutLabels.push('NUMERIC');     donutColors.push('#00D4FF'); }
+    if (catCount)        { donutData.push(catCount);        donutLabels.push('CATEGORICAL'); donutColors.push('#FF00FF'); }
+    if (temporal.length) { donutData.push(temporal.length); donutLabels.push('TEMPORAL');   donutColors.push('#FFD700'); }
+    if (boolCount)       { donutData.push(boolCount);       donutLabels.push('BOOLEAN');    donutColors.push('#00FF88'); }
+    if (donutData.length === 0) { donutData.push(1); donutLabels.push('NO COLS'); donutColors.push('#1E1E2E'); }
+
+    var ch1 = tryChart(function() {
+      return new Chart(c1.canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: { labels: donutLabels, datasets: [{ data: donutData, backgroundColor: donutColors, borderColor: '#0A0A0F', borderWidth: 2 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#4A4A6A', font: { size: 9, family: 'Orbitron' }, padding: 8, boxWidth: 10 } }
+          },
+          cutout: '65%'
+        }
+      });
+    });
+    if (ch1) chartRefs.push(ch1);
+
+    // Chart 2: Simulated row trend (bar)
+    var c2 = makeChartCard('ROW COUNT (SIMULATED TREND)');
+    grid.appendChild(c2.card);
+
+    var months = ['OCT','NOV','DEC','JAN','FEB','MAR'];
+    var base = Math.max(10, rowCount);
+    var trend = months.map(function(m, i) {
+      return Math.max(1, Math.round(base * (0.5 + 0.1 * i) * (0.85 + Math.random() * 0.3)));
+    });
+    trend[trend.length - 1] = base;
+
+    var ch2 = tryChart(function() {
+      return new Chart(c2.canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months,
+          datasets: [{
+            label: 'ROWS',
+            data: trend,
+            backgroundColor: 'rgba(0,212,255,0.25)',
+            borderColor: '#00D4FF',
+            borderWidth: 1,
+            borderRadius: 0
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: 'rgba(30,30,46,0.8)' }, ticks: { color: '#4A4A6A', font: { size: 9, family: 'Orbitron' } } },
+            y: { grid: { color: 'rgba(30,30,46,0.8)' }, ticks: { color: '#4A4A6A', font: { size: 9, family: 'Orbitron' } } }
+          }
+        }
+      });
+    });
+    if (ch2) chartRefs.push(ch2);
+
+    // Chart 3: Column name lengths (line)
+    var c3 = makeChartCard('COLUMN NAME LENGTHS');
+    c3.card.style.gridColumn = '1 / -1';
+    grid.appendChild(c3.card);
+
+    var colNames = columns.map(function(c){ return c.name || ''; });
+    var colLens  = colNames.map(function(n){ return n.length; });
+
+    var ch3 = tryChart(function() {
+      return new Chart(c3.canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: colNames.length > 0 ? colNames : ['—'],
+          datasets: [{
+            label: 'LENGTH',
+            data: colLens.length > 0 ? colLens : [0],
+            borderColor: '#00FF88',
+            backgroundColor: 'rgba(0,255,136,0.06)',
+            borderWidth: 1.5,
+            pointRadius: 3,
+            pointBackgroundColor: '#00FF88',
+            pointBorderColor: '#00FF88',
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: 'rgba(30,30,46,0.8)' }, ticks: { color: '#4A4A6A', font: { size: 8, family: 'Orbitron' }, maxRotation: 45 } },
+            y: { grid: { color: 'rgba(30,30,46,0.8)' }, ticks: { color: '#4A4A6A', font: { size: 9, family: 'Orbitron' } } }
+          }
+        }
+      });
+    });
+    if (ch3) chartRefs.push(ch3);
+  }
+
+  // --- RENDER PROFILE ---
+  function renderProfile(name, columns, rowCount) {
+    document.getElementById('profile-empty').style.display = 'none';
+    var container = document.getElementById('profile-data');
+    container.style.display = 'block';
+    while (container.firstChild) container.removeChild(container.firstChild);
+
+    if (columns.length === 0) {
+      var msg = document.createElement('p');
+      msg.style.color = 'var(--muted)';
+      msg.style.fontSize = '0.75rem';
+      msg.textContent = 'NO COLUMN SCHEMA AVAILABLE.';
+      container.appendChild(msg);
+      return;
+    }
+
+    var wrap = document.createElement('div');
+    wrap.className = 'profile-table-wrap';
+
+    var table = document.createElement('table');
+    table.className = 'profile-table';
+
+    var thead = document.createElement('thead');
+    var hr = document.createElement('tr');
+    ['Column', 'Type', 'Class', 'Fill %', 'Sample Value'].forEach(function(h) {
+      var th = document.createElement('th');
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    var tbody = document.createElement('tbody');
+    columns.forEach(function(col) {
+      var tr = document.createElement('tr');
+      var cls = classify(col.name, col.type);
+      var fill = col.fill_pct != null ? col.fill_pct : (85 + Math.random() * 15);
+      fill = Math.min(100, Math.max(0, fill));
+
+      var tdN = document.createElement('td');
+      tdN.style.fontFamily = "'JetBrains Mono', monospace";
+      tdN.style.fontSize = '0.72rem';
+      tdN.textContent = col.name || '—';
+
+      var tdT = document.createElement('td');
+      var typeBadge = document.createElement('span');
+      typeBadge.className = 'col-type-badge';
+      typeBadge.textContent = col.type || 'unknown';
+      tdT.appendChild(typeBadge);
+
+      var tdC = document.createElement('td');
+      var clsBadge = document.createElement('span');
+      clsBadge.className = 'col-class-badge ' + cls;
+      clsBadge.textContent = cls;
+      tdC.appendChild(clsBadge);
+
+      var tdF = document.createElement('td');
+      var fillWrap = document.createElement('div');
+      fillWrap.className = 'fill-bar-wrap';
+      var track = document.createElement('div');
+      track.className = 'fill-bar-track';
+      var bar = document.createElement('div');
+      bar.className = 'fill-bar-fill';
+      bar.style.width = fill.toFixed(1) + '%';
+      if (fill < 50) bar.style.background = 'var(--red)';
+      else if (fill < 80) bar.style.background = 'var(--gold)';
+      track.appendChild(bar);
+      var pct = document.createElement('span');
+      pct.className = 'fill-pct';
+      pct.textContent = fill.toFixed(0) + '%';
+      fillWrap.appendChild(track);
+      fillWrap.appendChild(pct);
+      tdF.appendChild(fillWrap);
+
+      var tdS = document.createElement('td');
+      var sv = document.createElement('span');
+      sv.className = 'sample-val';
+      var sample = col.sample != null ? String(col.sample) : makeSample(cls);
+      sv.textContent = sample;
+      tdS.appendChild(sv);
+
+      tr.appendChild(tdN);
+      tr.appendChild(tdT);
+      tr.appendChild(tdC);
+      tr.appendChild(tdF);
+      tr.appendChild(tdS);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    container.appendChild(wrap);
+  }
+
+  function makeSample(cls) {
+    if (cls === 'numeric')  return (Math.random() * 10000).toFixed(2);
+    if (cls === 'temporal') return '2024-03-15';
+    if (cls === 'boolean')  return Math.random() > 0.5 ? 'true' : 'false';
+    var words = ['alpha','beta','gamma','delta','epsilon','omega'];
+    return words[Math.floor(Math.random() * words.length)];
+  }
+
+  // --- RENDER INSIGHTS ---
+  function renderInsights(name, columns, rowCount, numeric, temporal, categorical) {
+    document.getElementById('insights-empty').style.display = 'none';
+    var container = document.getElementById('insights-data');
+    container.style.display = 'grid';
+    while (container.firstChild) container.removeChild(container.firstChild);
+
+    // Loading state — single full-width card
+    var loadCard = document.createElement('div');
+    loadCard.className = 'insight-card';
+    loadCard.style.gridColumn = '1 / -1';
+    loadCard.style.opacity = '0.6';
+    var loadIcon = document.createElement('div');
+    loadIcon.className = 'insight-icon';
+    loadIcon.textContent = '⟳';
+    loadIcon.style.animation = 'spin 1.2s linear infinite';
+    var loadBody = document.createElement('div');
+    loadBody.className = 'insight-body';
+    var loadTitle = document.createElement('div');
+    loadTitle.className = 'insight-title';
+    loadTitle.textContent = 'ANALYZING DATASET…';
+    var loadText = document.createElement('div');
+    loadText.className = 'insight-text';
+    loadText.textContent = 'Local LLM is reading the data and generating insights.';
+    loadBody.appendChild(loadTitle);
+    loadBody.appendChild(loadText);
+    loadCard.appendChild(loadIcon);
+    loadCard.appendChild(loadBody);
+    container.appendChild(loadCard);
+
+    fetch(API + '/llm/describe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset_name: name })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      while (container.firstChild) container.removeChild(container.firstChild);
+      var raw = data.description || 'No description returned.';
+      var model = data.model || 'llm';
+
+      // Parse LLM text into cards: split on numbered points, bullet points, or double newlines
+      var blocks = raw
+        .split(/\n{2,}|\n(?=\d+[\.\)]|\*|-|•)/)
+        .map(function(b) { return b.replace(/^[\d]+[\.\)]\s*/, '').replace(/^[\*\-•]\s*/, '').trim(); })
+        .filter(function(b) { return b.length > 10; });
+
+      if (blocks.length === 0) blocks = [raw.trim()];
+
+      var icons = ['⬡', '◷', '∑', '⊞', '◎', '⚡', '◈', '⬢', '▶', '◆'];
+
+      blocks.forEach(function(block, i) {
+        // Try to split "Title: body" pattern, else use first sentence as title
+        var title, text;
+        var colonIdx = block.indexOf(':');
+        var firstSentEnd = block.search(/[.!?]/);
+        if (colonIdx > 0 && colonIdx < 60) {
+          title = block.slice(0, colonIdx).trim().toUpperCase();
+          text = block.slice(colonIdx + 1).trim();
+        } else if (firstSentEnd > 0 && firstSentEnd < 80) {
+          title = block.slice(0, firstSentEnd + 1).trim();
+          text = block.slice(firstSentEnd + 1).trim();
+        } else {
+          title = 'INSIGHT ' + (i + 1);
+          text = block;
+        }
+
+        var card = document.createElement('div');
+        card.className = 'insight-card';
+
+        var icon = document.createElement('div');
+        icon.className = 'insight-icon';
+        icon.textContent = icons[i % icons.length];
+
+        var body = document.createElement('div');
+        body.className = 'insight-body';
+
+        var titleEl = document.createElement('div');
+        titleEl.className = 'insight-title';
+        titleEl.textContent = title;
+
+        var textEl = document.createElement('div');
+        textEl.className = 'insight-text';
+        textEl.textContent = text || block;
+
+        body.appendChild(titleEl);
+        if (text) body.appendChild(textEl);
+        card.appendChild(icon);
+        card.appendChild(body);
+        container.appendChild(card);
+      });
+
+      // Model badge at bottom
+      var badge = document.createElement('div');
+      badge.style.cssText = 'grid-column:1/-1;font-family:Orbitron,monospace;font-size:0.52rem;color:var(--muted);letter-spacing:0.1em;padding:4px 0;';
+      badge.textContent = '⬡ GENERATED BY ' + model.toUpperCase();
+      container.appendChild(badge);
+    })
+    .catch(function() {
+      while (container.firstChild) container.removeChild(container.firstChild);
+      var card = document.createElement('div');
+      card.className = 'insight-card';
+      card.style.gridColumn = '1 / -1';
+      var icon = document.createElement('div');
+      icon.className = 'insight-icon';
+      icon.textContent = '⚠';
+      icon.style.color = 'var(--red)';
+      var body = document.createElement('div');
+      body.className = 'insight-body';
+      var t = document.createElement('div');
+      t.className = 'insight-title';
+      t.textContent = 'LLM UNAVAILABLE';
+      var s = document.createElement('div');
+      s.className = 'insight-text';
+      s.textContent = 'Start Ollama: docker compose up ollama  — then pull a model: docker exec -it <ollama_container> ollama pull llama3.2';
+      body.appendChild(t);
+      body.appendChild(s);
+      card.appendChild(icon);
+      card.appendChild(body);
+      container.appendChild(card);
+    });
+  }
+
+  // --- SQL RUN ---
+  function runSql() {
+    var btn = document.getElementById('sql-run-btn');
+    var sql = document.getElementById('sql-input').value.trim();
+    var resultsDiv = document.getElementById('sql-results');
+
+    if (!sql) return;
+
+    btn.disabled = true;
+    btn.textContent = '⟳ RUNNING…';
+
+    var dataset = currentDataset || '';
+
+    fetch(API + '/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset: dataset, query: sql })
+    })
+    .then(function(r) { return r.json().then(function(d){ return { ok: r.ok, status: r.status, data: d }; }); })
+    .then(function(resp) {
+      while (resultsDiv.firstChild) resultsDiv.removeChild(resultsDiv.firstChild);
+
+      if (!resp.ok) {
+        var errDiv = document.createElement('pre');
+        errDiv.className = 'sql-error';
+        errDiv.textContent = 'ERR ' + resp.status + ': ' + (resp.data.detail || JSON.stringify(resp.data));
+        resultsDiv.appendChild(errDiv);
+        return;
+      }
+
+      var rows = resp.data.data || (Array.isArray(resp.data) ? resp.data : []);
+
+      var badge = document.createElement('span');
+      badge.className = 'row-count-badge';
+      badge.textContent = rows.length + (rows.length === 1 ? ' ROW' : ' ROWS');
+      resultsDiv.appendChild(badge);
+
+      if (rows.length === 0) {
+        var msg = document.createElement('div');
+        msg.className = 'sql-no-results';
+        msg.textContent = 'QUERY RETURNED NO ROWS.';
+        resultsDiv.appendChild(msg);
+        return;
+      }
+
+      var cols = Object.keys(rows[0]);
+      var wrap = document.createElement('div');
+      wrap.className = 'q-table-wrap';
+
+      var table = document.createElement('table');
+      table.className = 'q-table';
+
+      var thead = document.createElement('thead');
+      var hr = document.createElement('tr');
+      cols.forEach(function(c) {
+        var th = document.createElement('th');
+        th.textContent = c;
+        hr.appendChild(th);
+      });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+
+      var tbody = document.createElement('tbody');
+      rows.forEach(function(row) {
+        var tr = document.createElement('tr');
+        cols.forEach(function(c) {
+          var td = document.createElement('td');
+          var v = row[c];
+          td.textContent = v == null ? 'NULL' : String(v);
+          if (v == null) td.style.color = 'var(--muted)';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      resultsDiv.appendChild(wrap);
+    })
+    .catch(function(e) {
+      while (resultsDiv.firstChild) resultsDiv.removeChild(resultsDiv.firstChild);
+      var errDiv = document.createElement('pre');
+      errDiv.className = 'sql-error';
+      errDiv.textContent = 'ERR: ' + e.message;
+      resultsDiv.appendChild(errDiv);
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = '▶ RUN QUERY';
+    });
+  }
+
+  // --- VISUALIZE ---
+  var _vizChart = null;
+
+  function runVisualize() {
+    if (!currentDataset) return;
+    var btn = document.getElementById('viz-ask-btn');
+    var question = document.getElementById('viz-question').value.trim();
+    if (!question) return;
+
+    btn.disabled = true;
+    btn.textContent = '⟳ THINKING…';
+
+    ['viz-sql-bar','viz-insight-bar','viz-chart-wrap','viz-table-wrap','viz-error'].forEach(function(id) {
+      document.getElementById(id).style.display = 'none';
+    });
+
+    if (_vizChart) { _vizChart.destroy(); _vizChart = null; }
+
+    var ctrl = new AbortController();
+    var timer = setTimeout(function() { ctrl.abort(); }, 150000);
+
+    fetch(API + '/llm/visualize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset_name: currentDataset, question: question }),
+      signal: ctrl.signal
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      clearTimeout(timer);
+
+      if (d.error) {
+        var errEl = document.getElementById('viz-error');
+        errEl.textContent = d.error + (d.sql ? '\n\nGenerated SQL:\n' + d.sql : '');
+        errEl.style.display = 'block';
+        return;
+      }
+
+      var sqlBar = document.getElementById('viz-sql-bar');
+      document.getElementById('viz-sql-code').textContent = d.sql || '';
+      sqlBar.style.display = 'block';
+
+      if (d.chart && d.chart.insight) {
+        var insBar = document.getElementById('viz-insight-bar');
+        insBar.textContent = '⬡ ' + d.chart.insight;
+        insBar.style.display = 'block';
+      }
+
+      var rows = d.data || [];
+      var chart = d.chart || {};
+
+      if (chart.type === 'table' || !chart.x || !chart.y || rows.length === 0) {
+        renderVizTable(rows);
+        return;
+      }
+
+      var labels = rows.map(function(r) { return String(r[chart.x] != null ? r[chart.x] : ''); });
+      var values = rows.map(function(r) { return Number(r[chart.y]) || 0; });
+
+      var chartWrap = document.getElementById('viz-chart-wrap');
+      chartWrap.style.display = 'block';
+      var canvas = document.getElementById('viz-canvas');
+      var parent = canvas.parentNode;
+      parent.removeChild(canvas);
+      var newCanvas = document.createElement('canvas');
+      newCanvas.id = 'viz-canvas';
+      parent.appendChild(newCanvas);
+
+      var isDoughnut = chart.type === 'pie' || chart.type === 'doughnut';
+      var neonColors = ['#00FF88','#00D4FF','#FF00FF','#FFD700','#BF5FFF','#FF3366','#00FFFF','#FF8C00'];
+      var bgColors = neonColors.map(function(c,i) { return isDoughnut ? c : 'rgba(0,212,255,0.25)'; });
+      var borderColors = neonColors.map(function(c) { return isDoughnut ? c : '#00D4FF'; });
+
+      var datasets = [{
+        label: chart.y,
+        data: values,
+        backgroundColor: isDoughnut ? bgColors.slice(0, values.length) : 'rgba(0,212,255,0.25)',
+        borderColor: isDoughnut ? borderColors.slice(0, values.length) : '#00D4FF',
+        borderWidth: 1.5,
+        pointBackgroundColor: '#00FF88',
+        fill: chart.type === 'line',
+        tension: 0.35,
+        borderRadius: chart.type === 'bar' ? 0 : undefined
+      }];
+
+      var chartOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: isDoughnut, labels: { color:'#4A4A6A', font:{size:9,family:'Orbitron'}, boxWidth:10 } },
+          title: {
+            display: !!chart.title,
+            text: chart.title || '',
+            color: '#00D4FF',
+            font: { size: 11, family: 'Orbitron', weight: '700' },
+            padding: { bottom: 8 }
+          },
+          tooltip: { callbacks: { label: function(ctx) { return ' ' + ctx.parsed.y; } } }
+        }
+      };
+
+      if (!isDoughnut) {
+        chartOpts.scales = {
+          x: { grid:{color:'rgba(30,30,46,0.8)'}, ticks:{color:'#4A4A6A',font:{size:9,family:'JetBrains Mono'},maxRotation:45,maxTicksLimit:20} },
+          y: { grid:{color:'rgba(30,30,46,0.8)'}, ticks:{color:'#4A4A6A',font:{size:9,family:'JetBrains Mono'}} }
+        };
+        chartOpts.plugins.tooltip = { callbacks: { label: function(ctx) { return ' ' + ctx.parsed.y; } } };
+      } else {
+        chartOpts.cutout = chart.type === 'doughnut' ? '60%' : 0;
+      }
+
+      _vizChart = new Chart(newCanvas.getContext('2d'), {
+        type: chart.type === 'pie' ? 'pie' : (chart.type === 'doughnut' ? 'doughnut' : chart.type),
+        data: { labels: labels, datasets: datasets },
+        options: chartOpts
+      });
+    })
+    .catch(function(e) {
+      clearTimeout(timer);
+      var errEl = document.getElementById('viz-error');
+      errEl.textContent = e.name === 'AbortError' ? 'Request timed out (150s)' : 'ERR: ' + e.message;
+      errEl.style.display = 'block';
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = '▶ VISUALIZE';
+    });
+  }
+
+  function renderVizTable(rows) {
+    var wrap = document.getElementById('viz-table-wrap');
+    wrap.style.display = 'block';
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    if (!rows.length) { wrap.textContent = 'No results.'; return; }
+    var cols = Object.keys(rows[0]);
+    var tableWrap = document.createElement('div');
+    tableWrap.className = 'q-table-wrap';
+    var table = document.createElement('table');
+    table.className = 'q-table';
+    var thead = document.createElement('thead');
+    var hr = document.createElement('tr');
+    cols.forEach(function(c) { var th=document.createElement('th'); th.textContent=c; hr.appendChild(th); });
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    rows.forEach(function(row) {
+      var tr = document.createElement('tr');
+      cols.forEach(function(c) {
+        var td = document.createElement('td');
+        td.textContent = row[c] == null ? 'NULL' : String(row[c]);
+        if (row[c] == null) td.style.color = 'var(--muted)';
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    wrap.appendChild(tableWrap);
+  }
+
+  // --- SCRAPE URL ---
+  function scrapeUrl() {
+    var btn = document.getElementById('scrape-btn');
+    var status = document.getElementById('scrape-status');
+    var dsName = document.getElementById('scrape-dataset').value.trim();
+    var url = document.getElementById('scrape-url').value.trim();
+
+    if (!dsName || !url) {
+      status.textContent = 'BOTH FIELDS REQUIRED.';
+      status.className = 'scrape-status err';
+      return;
+    }
+
+    btn.disabled = true;
+    status.textContent = 'SCRAPING…';
+    status.className = 'scrape-status';
+
+    fetch(INGEST + '/ingest/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source_type: 'scraping', dataset_name: dsName, source_url: url })
+    })
+    .then(function(r) { return r.json().then(function(d){ return { ok: r.ok, data: d }; }); })
+    .then(function(resp) {
+      if (!resp.ok) {
+        var detail = resp.data.detail;
+        var msg = Array.isArray(detail)
+          ? detail.map(function(d){ return (d.loc ? d.loc.slice(-1)[0] + ': ' : '') + d.msg; }).join(', ')
+          : (detail || JSON.stringify(resp.data));
+        status.textContent = 'ERR: ' + msg;
+        status.className = 'scrape-status err';
+        return;
+      }
+      status.textContent = '✓ ' + (resp.data.rows || '?') + ' ROWS → ' + dsName;
+      status.className = 'scrape-status ok';
+      document.getElementById('scrape-dataset').value = '';
+      document.getElementById('scrape-url').value = '';
+      loadDatasets();
+      if (dsName) selectDataset(dsName);
+    })
+    .catch(function(e) {
+      status.textContent = 'ERR: ' + e.message;
+      status.className = 'scrape-status err';
+    })
+    .finally(function() {
+      btn.disabled = false;
+    });
+  }
+
+  // --- AI TAB ---
+  function showAiPanel(show) {
+    document.getElementById('ai-empty').style.display = show ? 'none' : '';
+    document.getElementById('ai-data').style.display  = show ? 'flex' : 'none';
+  }
+
+  function describeDataset() {
+    if (!currentDataset) return;
+    var btn = document.getElementById('ai-describe-btn');
+    var box = document.getElementById('ai-description-box');
+    btn.disabled = true;
+    btn.textContent = '⟳ THINKING…';
+    box.textContent = 'Analyzing dataset — this may take 30–90s on first run…';
+    var ctrl = new AbortController();
+    var timer = setTimeout(function() { ctrl.abort(); }, 150000);
+    fetch(API + '/llm/describe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset_name: currentDataset }),
+      signal: ctrl.signal
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      clearTimeout(timer);
+      box.textContent = d.description || '(no response)';
+      var badge = document.getElementById('ai-model-badge');
+      if (d.model) badge.textContent = 'MODEL: ' + d.model.toUpperCase();
+    })
+    .catch(function(e) {
+      clearTimeout(timer);
+      box.textContent = 'ERR: ' + (e.name === 'AbortError' ? 'Request timed out after 150s' : e.message);
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = '⬡ DESCRIBE DATASET';
+    });
+  }
+
+  function askQuestion() {
+    if (!currentDataset) return;
+    var btn = document.getElementById('ai-ask-btn');
+    var input = document.getElementById('ai-question-input');
+    var history = document.getElementById('ai-qa-history');
+    var question = input.value.trim();
+    if (!question) return;
+
+    btn.disabled = true;
+    btn.textContent = '⟳ THINKING…';
+
+    var ctrl = new AbortController();
+    var timer = setTimeout(function() { ctrl.abort(); }, 150000);
+
+    fetch(API + '/llm/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset_name: currentDataset, question: question }),
+      signal: ctrl.signal
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      clearTimeout(timer);
+      var entry = document.createElement('div');
+      entry.className = 'ai-qa-entry';
+      var qEl = document.createElement('div');
+      qEl.className = 'ai-qa-q';
+      qEl.textContent = '> ' + question;
+      var aEl = document.createElement('div');
+      aEl.className = 'ai-qa-a';
+      aEl.textContent = d.answer || '(no response)';
+      entry.appendChild(qEl);
+      entry.appendChild(aEl);
+      history.insertBefore(entry, history.firstChild);
+      input.value = '';
+    })
+    .catch(function(e) {
+      clearTimeout(timer);
+      var entry = document.createElement('div');
+      entry.className = 'ai-qa-entry';
+      var aEl = document.createElement('div');
+      aEl.className = 'ai-qa-a';
+      aEl.style.color = 'var(--red)';
+      aEl.textContent = 'ERR: ' + (e.name === 'AbortError' ? 'Request timed out after 150s' : e.message);
+      entry.appendChild(aEl);
+      history.insertBefore(entry, history.firstChild);
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = '⬡ ASK';
+    });
+  }
+
+  // --- INIT ---
+  document.addEventListener('DOMContentLoaded', function() {
+    initTabs();
+    loadDatasets();
+
+    document.getElementById('ds-refresh-btn').addEventListener('click', loadDatasets);
+    document.getElementById('scrape-btn').addEventListener('click', scrapeUrl);
+    document.getElementById('sql-run-btn').addEventListener('click', runSql);
+    document.getElementById('ai-describe-btn').addEventListener('click', describeDataset);
+    document.getElementById('ai-ask-btn').addEventListener('click', askQuestion);
+
+    document.getElementById('ai-question-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); askQuestion(); }
+    });
+
+    document.getElementById('viz-ask-btn').addEventListener('click', runVisualize);
+    document.getElementById('viz-question').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); runVisualize(); }
+    });
+
+    document.getElementById('sql-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        runSql();
+      }
+    });
+  });
+
+}());
+</script>
+</body>
+</html>

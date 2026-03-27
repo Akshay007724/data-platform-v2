@@ -4,4 +4,5 @@ duckdb==0.10.2
 pyiceberg[s3fs,sql-sqlite]==0.7.0
 confluent-kafka==2.3.0
 pyarrow==15.0.0
+pandas==2.2.2
 pydantic==2.7.0

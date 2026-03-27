@@ -9,5 +9,6 @@ data:
   KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
   ICEBERG_CATALOG_URI: "sqlite:////catalog/catalog.db"
   ICEBERG_WAREHOUSE: "s3://warehouse/"
+  CHECKPOINT_PATH: "s3://checkpoints/"
   INGESTION_PORT: "8001"
   API_PORT: "8002"

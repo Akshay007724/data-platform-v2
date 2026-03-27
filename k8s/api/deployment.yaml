@@ -22,11 +22,30 @@ spec:
         envFrom:
         - configMapRef:
             name: platform-config
+        - secretRef:
+            name: minio-secret
         volumeMounts:
         - {name: catalog, mountPath: /catalog}
         resources:
           requests: {cpu: 250m, memory: 512Mi}
           limits:   {cpu: 2000m, memory: 2Gi}
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8002
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8002
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 3
       volumes:
       - name: catalog
-        emptyDir: {}
+        persistentVolumeClaim:
+          claimName: catalog-pvc

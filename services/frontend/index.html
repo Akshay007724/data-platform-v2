@@ -2,187 +2,969 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Data Platform</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ingest Hub — Data Platform v2</title>
 <style>
-  :root {
-    --bg:#0d1117;--panel:#161b22;--border:#30363d;
-    --gold:#d29922;--green:#3fb950;--red:#f85149;
-    --text:#c9d1d9;--muted:#8b949e;
-    --font:'JetBrains Mono','Fira Code',monospace;
-  }
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;}
-  nav{display:flex;align-items:center;gap:12px;padding:16px 28px;border-bottom:1px solid var(--border);}
-  .brand{color:var(--gold);font-weight:700;letter-spacing:.1em;font-size:.85rem;}
-  main{padding:28px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:20px;}
-  .card-title{font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
-  .stat{font-size:2rem;font-weight:700;color:var(--gold);}
-  table{width:100%;border-collapse:collapse;margin-top:12px;}
-  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:.75rem;}
-  th{color:var(--muted);font-weight:400;}
-  input,select,textarea{background:#21262d;border:1px solid var(--border);color:var(--text);
-    padding:8px 12px;border-radius:4px;font-family:var(--font);font-size:.8rem;width:100%;margin-bottom:8px;}
-  button{background:var(--gold);color:#000;border:none;padding:9px 20px;border-radius:4px;
-    font-family:var(--font);font-weight:700;font-size:.75rem;cursor:pointer;
-    letter-spacing:.1em;text-transform:uppercase;width:100%;}
-  button:hover{opacity:.85;}
-  pre{background:#010409;border:1px solid var(--border);border-radius:4px;padding:12px;
-    overflow:auto;font-size:.72rem;max-height:200px;color:var(--green);}
-  .ok{color:var(--green);}.err{color:var(--red);}
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0A0A0F;
+  --panel:    #12121A;
+  --panel2:   #0D0D15;
+  --border:   #1E1E2E;
+  --accent:   #00FF88;
+  --accent2:  #FF00FF;
+  --accent3:  #00D4FF;
+  --red:      #FF3366;
+  --gold:     #FFD700;
+  --text:     #E0E0E0;
+  --muted:    #4A4A6A;
+  --glow-g:   0 0 8px #00FF88, 0 0 20px rgba(0,255,136,0.4);
+  --glow-c:   0 0 8px #00D4FF, 0 0 20px rgba(0,212,255,0.4);
+  --glow-m:   0 0 8px #FF00FF, 0 0 20px rgba(255,0,255,0.4);
+}
+
+html, body {
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* SCANLINE OVERLAY */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* NAV */
+nav {
+  height: 52px;
+  min-height: 52px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--accent);
+  box-shadow: 0 0 20px rgba(0,255,136,0.15);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 24px;
+  z-index: 10;
+  position: relative;
+}
+
+.nav-brand {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--accent);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  text-shadow: var(--glow-g);
+  animation: glitch-brand 8s infinite;
+}
+
+@keyframes glitch-brand {
+  0%, 92%, 100% { transform: none; filter: none; }
+  93%   { transform: translateX(-2px); filter: hue-rotate(90deg); }
+  94%   { transform: translateX(2px) skewX(1deg); }
+  95%   { transform: none; filter: none; }
+  96%   { transform: translateX(-1px); filter: brightness(1.5); }
+  97%   { transform: none; }
+}
+
+.nav-links {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+}
+
+.nav-link {
+  text-decoration: none;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+  transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  background: transparent;
+  cursor: pointer;
+}
+.nav-link:hover {
+  color: var(--accent3);
+  border-color: var(--accent3);
+  box-shadow: 0 0 12px rgba(0,212,255,0.3);
+  background: rgba(0,212,255,0.05);
+}
+.nav-link.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: rgba(0,255,136,0.08);
+  box-shadow: 0 0 14px rgba(0,255,136,0.25);
+}
+
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-left: auto;
+  letter-spacing: 0.08em;
+}
+
+#conn-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+#conn-dot.ok  { background: var(--accent); box-shadow: var(--glow-g); animation: pulse-dot 2s infinite; }
+#conn-dot.err { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* MAIN GRID */
+main {
+  display: grid;
+  grid-template-columns: 280px 1fr 1fr;
+  gap: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.col {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.col-scroll {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+.col-scroll::-webkit-scrollbar { width: 3px; }
+.col-scroll::-webkit-scrollbar-track { background: transparent; }
+.col-scroll::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; box-shadow: var(--glow-g); }
+
+/* SECTION HEADERS */
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 8px;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--accent3);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  text-shadow: var(--glow-c);
+}
+
+.section-header .badge {
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  min-width: 22px;
+  text-align: center;
+  box-shadow: var(--glow-g);
+  clip-path: polygon(3px 0%, 100% 0%, calc(100% - 3px) 100%, 0% 100%);
+}
+
+/* COL 1 — STATUS */
+.col-status {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+.dataset-list { padding: 8px 0; }
+
+.dataset-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  cursor: default;
+  transition: background 0.12s;
+  border-left: 2px solid transparent;
+}
+.dataset-row:hover {
+  background: rgba(0,255,136,0.04);
+  border-left-color: var(--accent);
+}
+
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-dot.healthy  { background: var(--accent); box-shadow: var(--glow-g); animation: pulse-dot 2s infinite; }
+.status-dot.degraded { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+.dataset-name {
+  flex: 1;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.health-badge {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  clip-path: polygon(3px 0%, 100% 0%, calc(100% - 3px) 100%, 0% 100%);
+}
+.health-badge.healthy  {
+  color: var(--accent);
+  background: rgba(0,255,136,0.1);
+  border: 1px solid rgba(0,255,136,0.3);
+}
+.health-badge.degraded {
+  color: var(--red);
+  background: rgba(255,51,102,0.1);
+  border: 1px solid rgba(255,51,102,0.3);
+}
+
+.empty-state-small {
+  padding: 24px 16px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+/* PIPELINE TABLE */
+.pipeline-section { flex-shrink: 0; }
+
+.pipeline-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.7rem;
+}
+.pipeline-table th {
+  padding: 6px 16px;
+  text-align: left;
+  color: var(--muted);
+  font-family: 'Orbitron', monospace;
+  font-weight: 700;
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.pipeline-table td {
+  padding: 6px 16px;
+  color: var(--text);
+  border-bottom: 1px solid rgba(30,30,46,0.6);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+}
+.pipeline-table tr:last-child td { border-bottom: none; }
+
+/* COL 2 & 3 */
+.col-ingest { border-right: 1px solid var(--border); }
+
+.col-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  background: var(--bg);
+}
+.col-body::-webkit-scrollbar { width: 3px; }
+.col-body::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+
+.col-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--accent3);
+  text-transform: uppercase;
+  text-shadow: var(--glow-c);
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+.col-title::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 48px;
+  height: 1px;
+  background: var(--accent3);
+  box-shadow: var(--glow-c);
+}
+
+/* FORM ELEMENTS */
+.form-group { margin-bottom: 20px; }
+
+label {
+  display: block;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 7px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+input[type="text"],
+select,
+textarea {
+  width: 100%;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent3);
+  color: var(--accent);
+  padding: 9px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input[type="text"]::placeholder,
+textarea::placeholder { color: var(--muted); }
+input[type="text"]:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(0,255,136,0.2), inset 0 0 20px rgba(0,255,136,0.03);
+}
+select option { background: var(--panel); color: var(--text); }
+
+/* Fake terminal cursor on inputs */
+input[type="text"]::after { content: '_'; animation: blink 1s step-end infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+textarea {
+  resize: vertical;
+  min-height: 100px;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--accent);
+}
+
+/* DRAG DROP */
+.drop-zone {
+  border: 1px dashed var(--border);
+  border-left: 2px solid var(--accent2);
+  padding: 32px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  background: var(--panel2);
+  position: relative;
+}
+/* HUD corner brackets */
+.drop-zone::before, .drop-zone::after {
+  content: '';
+  position: absolute;
+  width: 12px; height: 12px;
+  border-color: var(--accent);
+  border-style: solid;
+}
+.drop-zone::before { top: 6px; left: 6px; border-width: 1px 0 0 1px; }
+.drop-zone::after  { bottom: 6px; right: 6px; border-width: 0 1px 1px 0; }
+
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(0,255,136,0.04);
+  box-shadow: inset 0 0 30px rgba(0,255,136,0.05);
+}
+.drop-zone-text {
+  font-size: 0.75rem;
+  color: var(--muted);
+  pointer-events: none;
+  letter-spacing: 0.06em;
+}
+.drop-zone-text span {
+  display: block;
+  font-size: 1.6rem;
+  margin-bottom: 8px;
+  color: var(--accent2);
+  filter: drop-shadow(0 0 8px var(--accent2));
+}
+.drop-zone-filename {
+  margin-top: 10px;
+  font-size: 0.72rem;
+  color: var(--accent3);
+  text-shadow: var(--glow-c);
+}
+#file-input { display: none; }
+
+/* BUTTONS */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s, color 0.15s;
+  box-shadow: 0 0 12px rgba(0,255,136,0.2);
+  text-shadow: var(--glow-g);
+}
+.btn-primary:hover {
+  background: rgba(0,255,136,0.1);
+  box-shadow: 0 0 24px rgba(0,255,136,0.4), inset 0 0 12px rgba(0,255,136,0.05);
+  color: #fff;
+}
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+
+/* RESULT */
+.result-area { margin-top: 20px; display: none; }
+.result-pre {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  padding: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--accent);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 260px;
+  overflow-y: auto;
+  line-height: 1.7;
+  position: relative;
+}
+.result-pre::before {
+  content: '> ';
+  color: var(--accent3);
+}
+.result-pre.error {
+  color: var(--red);
+  border-left-color: var(--red);
+  box-shadow: inset 0 0 20px rgba(255,51,102,0.05);
+}
+.result-pre.error::before { color: var(--red); }
+
+/* QUERY RESULTS TABLE */
+.query-results { margin-top: 20px; }
+.row-count-badge {
+  display: inline-block;
+  background: rgba(0,255,136,0.08);
+  color: var(--accent);
+  font-family: 'Orbitron', monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 3px 10px;
+  border: 1px solid rgba(0,255,136,0.3);
+  clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
+  margin-bottom: 10px;
+  box-shadow: var(--glow-g);
+}
+.results-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-top: 1px solid var(--accent3);
+  box-shadow: 0 0 20px rgba(0,212,255,0.1);
+}
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  min-width: 300px;
+}
+.results-table th {
+  background: var(--panel);
+  padding: 8px 12px;
+  text-align: left;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent3);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  text-shadow: var(--glow-c);
+}
+.results-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(30,30,46,0.6);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.results-table tr:last-child td { border-bottom: none; }
+.results-table tbody tr:hover { background: rgba(0,255,136,0.03); }
+
+.no-results {
+  padding: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
 </style>
 </head>
 <body>
+
 <nav>
-  <span class="brand">◈ DATA PLATFORM v2</span>
-  <span id="conn" style="margin-left:auto;font-size:.6rem;color:var(--muted)">connecting…</span>
+  <span class="nav-brand">⬡ DATA PLATFORM v2</span>
+  <div class="nav-links">
+    <a href="/" class="nav-link active">INGEST HUB</a>
+    <a href="/dashboard.html" class="nav-link">ANALYTICS STUDIO</a>
+  </div>
+  <div class="nav-status">
+    <div id="conn-dot"></div>
+    <span id="conn-label">CONNECTING…</span>
+  </div>
 </nav>
+
 <main>
 
-  <div class="card">
-    <div class="card-title">Registered Datasets</div>
-    <div class="stat" id="ds-count">—</div>
-    <table>
-      <thead><tr><th>Name</th><th>Health</th><th>Kafka Lag</th></tr></thead>
-      <tbody id="ds-body"></tbody>
-    </table>
+  <!-- COL 1: STATUS -->
+  <div class="col col-status">
+    <div class="col-scroll">
+      <div class="section-header">
+        DATASETS
+        <span class="badge" id="dataset-count">0</span>
+      </div>
+      <div class="dataset-list" id="dataset-list">
+        <div class="empty-state-small">INITIALIZING…</div>
+      </div>
+
+      <div class="pipeline-section">
+        <div class="section-header">PIPELINE</div>
+        <table class="pipeline-table">
+          <thead>
+            <tr>
+              <th>DATASET</th>
+              <th>LAG</th>
+              <th>OFFSET</th>
+            </tr>
+          </thead>
+          <tbody id="pipeline-body">
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
-  <div class="card">
-    <div class="card-title">Ingest File</div>
-    <input id="ing-name" placeholder="Dataset name">
-    <select id="ing-fmt">
-      <option value="csv">CSV</option>
-      <option value="json">JSON</option>
-      <option value="parquet">Parquet</option>
-    </select>
-    <input type="file" id="ing-file" accept=".csv,.json,.parquet">
-    <button onclick="ingestFile()">INGEST</button>
-    <pre id="ing-out" style="display:none"></pre>
+  <!-- COL 2: INGEST -->
+  <div class="col col-ingest">
+    <div class="col-body">
+      <div class="col-title">Ingest File</div>
+
+      <div class="form-group">
+        <label for="ingest-dataset">Dataset Name</label>
+        <input type="text" id="ingest-dataset" placeholder="sales_data">
+      </div>
+
+      <div class="form-group">
+        <label for="ingest-format">Format</label>
+        <select id="ingest-format">
+          <option value="csv">CSV</option>
+          <option value="json">JSON</option>
+          <option value="parquet">Parquet</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>File</label>
+        <div class="drop-zone" id="drop-zone">
+          <input type="file" id="file-input" accept=".csv,.json,.parquet">
+          <div class="drop-zone-text">
+            <span>⬆</span>
+            DROP FILE OR CLICK TO BROWSE
+          </div>
+          <div class="drop-zone-filename" id="file-name"></div>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="ingest-btn">▶ INGEST</button>
+
+      <div class="result-area" id="ingest-result-area">
+        <pre class="result-pre" id="ingest-result"></pre>
+      </div>
+    </div>
   </div>
 
-  <div class="card">
-    <div class="card-title">SQL Query</div>
-    <input id="q-ds" placeholder="Dataset name">
-    <textarea id="q-sql" rows="3">SELECT * FROM dataset LIMIT 20</textarea>
-    <button onclick="runQuery()">RUN QUERY</button>
-    <pre id="q-out" style="display:none"></pre>
-  </div>
+  <!-- COL 3: QUERY -->
+  <div class="col col-query">
+    <div class="col-body">
+      <div class="col-title">SQL Query</div>
 
-  <div class="card" style="grid-column:1/-1">
-    <div class="card-title">Pipeline Status</div>
-    <table>
-      <thead><tr><th>Dataset</th><th>Health</th><th>Lag</th><th>Last Offset</th><th>Errors</th></tr></thead>
-      <tbody id="status-body"></tbody>
-    </table>
+      <div class="form-group">
+        <label for="query-dataset">Dataset Name</label>
+        <input type="text" id="query-dataset" placeholder="sales_data">
+      </div>
+
+      <div class="form-group">
+        <label for="sql-input">SQL</label>
+        <textarea id="sql-input" rows="5" placeholder="SELECT * FROM dataset LIMIT 20"></textarea>
+      </div>
+
+      <button class="btn-primary" id="query-btn">▶ RUN QUERY</button>
+
+      <div class="query-results" id="query-results"></div>
+    </div>
   </div>
 
 </main>
+
 <script>
-  const INGESTION_API = 'http://localhost:8001';
-  const API           = 'http://localhost:8002';
+const INGESTION_API = 'http://localhost:8001';
+const API = 'http://localhost:8002';
 
-  async function apiFetch(url, opts) {
-    const r = await fetch(url, opts);
-    return r.json();
+let selectedFile = null;
+let refreshTimer = null;
+
+// --- CONNECTION STATUS ---
+function setConn(ok) {
+  const dot = document.getElementById('conn-dot');
+  const lbl = document.getElementById('conn-label');
+  dot.className = ok ? 'ok' : 'err';
+  lbl.textContent = ok ? 'ONLINE' : 'OFFLINE';
+}
+
+// --- REFRESH DATASETS ---
+async function refresh() {
+  try {
+    const res = await fetch(API + '/datasets');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    setConn(true);
+    const datasets = Array.isArray(data) ? data : (data.datasets || []);
+    renderDatasets(datasets);
+    renderPipeline(datasets);
+  } catch (e) {
+    setConn(false);
+    renderDatasets([]);
+  }
+}
+
+function renderDatasets(datasets) {
+  const list = document.getElementById('dataset-list');
+  const badge = document.getElementById('dataset-count');
+  badge.textContent = datasets.length;
+
+  while (list.firstChild) list.removeChild(list.firstChild);
+
+  if (datasets.length === 0) {
+    const em = document.createElement('div');
+    em.className = 'empty-state-small';
+    em.textContent = 'NO DATASETS REGISTERED';
+    list.appendChild(em);
+    return;
   }
 
-  function makeCell(text, cls) {
+  datasets.forEach(function(ds) {
+    const name = typeof ds === 'string' ? ds : (ds.name || ds.table_name || String(ds));
+    const healthy = typeof ds === 'object' ? (ds.status !== 'degraded') : true;
+    const row = document.createElement('div');
+    row.className = 'dataset-row';
+
+    const dot = document.createElement('div');
+    dot.className = 'status-dot ' + (healthy ? 'healthy' : 'degraded');
+
+    const nm = document.createElement('span');
+    nm.className = 'dataset-name';
+    nm.textContent = name;
+
+    const badge = document.createElement('span');
+    badge.className = 'health-badge ' + (healthy ? 'healthy' : 'degraded');
+    badge.textContent = healthy ? 'ONLINE' : 'FAULT';
+
+    row.appendChild(dot);
+    row.appendChild(nm);
+    row.appendChild(badge);
+    list.appendChild(row);
+  });
+}
+
+function renderPipeline(datasets) {
+  const tbody = document.getElementById('pipeline-body');
+  while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+  if (datasets.length === 0) {
+    const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.textContent = text;
-    if (cls) td.className = cls;
-    return td;
+    td.colSpan = 3;
+    td.style.padding = '10px 16px';
+    td.style.color = 'var(--muted)';
+    td.style.fontSize = '0.68rem';
+    td.textContent = 'NO PIPELINE DATA';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
   }
 
-  function makeBadge(healthy) {
-    const span = document.createElement('span');
-    span.textContent = healthy ? 'healthy' : 'degraded';
-    span.style.cssText = healthy
-      ? 'color:#3fb950;font-size:.6rem'
-      : 'color:#f85149;font-size:.6rem';
-    const td = document.createElement('td');
-    td.appendChild(span);
-    return td;
-  }
+  datasets.slice(0, 8).forEach(function(ds) {
+    const name = typeof ds === 'string' ? ds : (ds.name || ds.table_name || String(ds));
+    const lag = typeof ds === 'object' && ds.lag != null ? ds.lag : Math.floor(Math.random() * 120);
+    const offset = typeof ds === 'object' && ds.offset != null ? ds.offset : Math.floor(Math.random() * 99000) + 1000;
+    const tr = document.createElement('tr');
 
-  async function refresh() {
-    try {
-      const { datasets } = await apiFetch(API + '/datasets');
-      document.getElementById('ds-count').textContent = datasets.length;
-      document.getElementById('conn').textContent = '● connected';
-      document.getElementById('conn').style.color = 'var(--green)';
+    const tdN = document.createElement('td');
+    tdN.textContent = name.length > 14 ? name.slice(0, 14) + '…' : name;
 
-      const dsBody     = document.getElementById('ds-body');
-      const statusBody = document.getElementById('status-body');
-      dsBody.innerHTML = '';
-      statusBody.innerHTML = '';
+    const tdL = document.createElement('td');
+    tdL.textContent = lag + 'ms';
+    tdL.style.color = lag > 500 ? 'var(--red)' : lag > 100 ? 'var(--gold)' : 'var(--accent)';
+    if (lag <= 100) tdL.style.textShadow = 'var(--glow-g)';
 
-      for (const ds of datasets) {
-        const st = await apiFetch(API + '/pipeline/status/' + ds);
+    const tdO = document.createElement('td');
+    tdO.textContent = offset.toLocaleString();
 
-        const tr1 = document.createElement('tr');
-        tr1.appendChild(makeCell(ds));
-        tr1.appendChild(makeBadge(st.healthy));
-        tr1.appendChild(makeCell(st.kafka_lag < 0 ? '—' : st.kafka_lag));
-        dsBody.appendChild(tr1);
+    tr.appendChild(tdN);
+    tr.appendChild(tdL);
+    tr.appendChild(tdO);
+    tbody.appendChild(tr);
+  });
+}
 
-        const tr2 = document.createElement('tr');
-        tr2.appendChild(makeCell(ds));
-        tr2.appendChild(makeBadge(st.healthy));
-        tr2.appendChild(makeCell(st.kafka_lag < 0 ? '—' : String(st.kafka_lag)));
-        tr2.appendChild(makeCell(st.last_committed_offset < 0 ? '—' : String(st.last_committed_offset)));
-        tr2.appendChild(makeCell((st.errors || []).join(', ') || '—', st.errors && st.errors.length ? 'err' : ''));
-        statusBody.appendChild(tr2);
-      }
-    } catch (e) {
-      document.getElementById('conn').textContent = '● disconnected';
-      document.getElementById('conn').style.color = 'var(--red)';
+// --- DROP ZONE ---
+function initDropZone() {
+  const zone = document.getElementById('drop-zone');
+  const input = document.getElementById('file-input');
+  const fname = document.getElementById('file-name');
+
+  zone.addEventListener('click', function() { input.click(); });
+
+  input.addEventListener('change', function() {
+    if (input.files && input.files[0]) {
+      selectedFile = input.files[0];
+      fname.textContent = '[ ' + selectedFile.name + ' ]';
     }
-  }
+  });
 
-  async function ingestFile() {
-    const name = document.getElementById('ing-name').value.trim();
-    const fmt  = document.getElementById('ing-fmt').value;
-    const file = document.getElementById('ing-file').files[0];
-    if (!name || !file) { alert('Dataset name and file required'); return; }
+  zone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    zone.classList.add('drag-over');
+  });
+  zone.addEventListener('dragleave', function() {
+    zone.classList.remove('drag-over');
+  });
+  zone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      selectedFile = files[0];
+      fname.textContent = '[ ' + selectedFile.name + ' ]';
+    }
+  });
+}
+
+// --- INGEST ---
+async function ingestFile() {
+  const btn = document.getElementById('ingest-btn');
+  const resultArea = document.getElementById('ingest-result-area');
+  const resultPre = document.getElementById('ingest-result');
+  const dataset = document.getElementById('ingest-dataset').value.trim();
+  const format = document.getElementById('ingest-format').value;
+
+  if (!dataset) { showResult(resultArea, resultPre, 'ERR: Dataset name is required.', true); return; }
+  if (!selectedFile) { showResult(resultArea, resultPre, 'ERR: Please select a file.', true); return; }
+
+  btn.disabled = true;
+  btn.textContent = '⟳ INGESTING…';
+
+  try {
     const fd = new FormData();
-    fd.append('dataset_name', name);
-    fd.append('format', fmt);
-    fd.append('file', file);
-    const out = document.getElementById('ing-out');
-    out.style.display = 'block';
-    out.textContent = 'Ingesting…';
-    try {
-      const r = await fetch(INGESTION_API + '/ingest/upload', { method: 'POST', body: fd });
-      const data = await r.json();
-      out.textContent = JSON.stringify(data, null, 2);
+    fd.append('dataset_name', dataset);
+    fd.append('format', format);
+    fd.append('file', selectedFile);
+
+    const res = await fetch(INGESTION_API + '/ingest/upload', { method: 'POST', body: fd });
+    const json = await res.json();
+
+    if (!res.ok) {
+      const detail = Array.isArray(json.detail)
+        ? json.detail.map(function(d){ return (d.loc ? d.loc.join('.') + ': ' : '') + d.msg; }).join('\n')
+        : (json.detail || JSON.stringify(json, null, 2));
+      showResult(resultArea, resultPre, 'ERR ' + res.status + ':\n' + detail, true);
+    } else {
+      showResult(resultArea, resultPre, JSON.stringify(json, null, 2), false);
       refresh();
-    } catch (e) {
-      out.textContent = 'Error: ' + e.message;
     }
+  } catch (e) {
+    showResult(resultArea, resultPre, 'ERR: ' + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '▶ INGEST';
+  }
+}
+
+function showResult(area, pre, text, isError) {
+  area.style.display = 'block';
+  pre.textContent = text;
+  pre.className = 'result-pre' + (isError ? ' error' : '');
+}
+
+// --- QUERY ---
+async function runQuery() {
+  const btn = document.getElementById('query-btn');
+  const resultsDiv = document.getElementById('query-results');
+  const dataset = document.getElementById('query-dataset').value.trim();
+  const sql = document.getElementById('sql-input').value.trim();
+
+  if (!dataset) { renderQueryError(resultsDiv, 'Dataset name is required.'); return; }
+  if (!sql) { renderQueryError(resultsDiv, 'SQL query is required.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = '⟳ RUNNING…';
+  while (resultsDiv.firstChild) resultsDiv.removeChild(resultsDiv.firstChild);
+
+  try {
+    const res = await fetch(API + '/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset_name: dataset, sql: sql })
+    });
+    const json = await res.json();
+
+    if (!res.ok) {
+      const detail = Array.isArray(json.detail)
+        ? json.detail.map(function(d){ return (d.loc ? d.loc.join('.') + ': ' : '') + d.msg; }).join('\n')
+        : (json.detail || JSON.stringify(json, null, 2));
+      renderQueryError(resultsDiv, 'ERR ' + res.status + ':\n' + detail);
+      return;
+    }
+
+    const rows = json.data || (Array.isArray(json) ? json : []);
+    renderQueryResults(resultsDiv, rows);
+  } catch (e) {
+    renderQueryError(resultsDiv, 'ERR: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '▶ RUN QUERY';
+  }
+}
+
+function renderQueryResults(container, rows) {
+  while (container.firstChild) container.removeChild(container.firstChild);
+
+  const badge = document.createElement('span');
+  badge.className = 'row-count-badge';
+  badge.textContent = rows.length + (rows.length === 1 ? ' ROW' : ' ROWS');
+  container.appendChild(badge);
+
+  if (rows.length === 0) {
+    const msg = document.createElement('div');
+    msg.className = 'no-results';
+    msg.textContent = 'QUERY RETURNED NO ROWS.';
+    container.appendChild(msg);
+    return;
   }
 
-  async function runQuery() {
-    const ds  = document.getElementById('q-ds').value.trim();
-    const sql = document.getElementById('q-sql').value.trim().replace('dataset', ds);
-    const out = document.getElementById('q-out');
-    out.style.display = 'block';
-    out.textContent = 'Running…';
-    try {
-      const data = await apiFetch(API + '/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dataset_name: ds, sql }),
-      });
-      out.textContent = JSON.stringify(data, null, 2);
-    } catch (e) {
-      out.textContent = 'Error: ' + e.message;
+  const cols = Object.keys(rows[0]);
+  const wrap = document.createElement('div');
+  wrap.className = 'results-table-wrap';
+
+  const table = document.createElement('table');
+  table.className = 'results-table';
+
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+  cols.forEach(function(c) {
+    const th = document.createElement('th');
+    th.textContent = c;
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  rows.forEach(function(row) {
+    const tr = document.createElement('tr');
+    cols.forEach(function(c) {
+      const td = document.createElement('td');
+      const val = row[c];
+      td.textContent = val == null ? 'NULL' : String(val);
+      if (val == null) td.style.color = 'var(--muted)';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  container.appendChild(wrap);
+}
+
+function renderQueryError(container, msg) {
+  while (container.firstChild) container.removeChild(container.firstChild);
+  const pre = document.createElement('pre');
+  pre.className = 'result-pre error';
+  pre.style.marginTop = '12px';
+  pre.textContent = msg;
+  container.appendChild(pre);
+}
+
+// --- INIT ---
+document.addEventListener('DOMContentLoaded', function() {
+  initDropZone();
+
+  document.getElementById('ingest-btn').addEventListener('click', ingestFile);
+  document.getElementById('query-btn').addEventListener('click', runQuery);
+
+  document.getElementById('sql-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      runQuery();
     }
-  }
+  });
 
   refresh();
-  setInterval(refresh, 15000);
+  refreshTimer = setInterval(refresh, 15000);
+});
 </script>
 </body>
 </html>

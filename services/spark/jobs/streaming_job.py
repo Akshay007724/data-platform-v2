@@ -1,7 +1,7 @@
 from __future__ import annotations
 import argparse, json, logging, os
 from pyspark.sql import functions as F
-from services.spark.jobs.batch_job import build_spark, _ddl
+from batch_job import build_spark, _ddl
 
 logger = logging.getLogger(__name__)
 KAFKA_BROKER = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
@@ -33,6 +33,7 @@ def run_streaming(topic: str, table: str, arrow_schema: dict, trigger_secs: int 
             CREATE TABLE IF NOT EXISTS {table} (
                 {_ddl(arrow_schema)}, _ingested_at TIMESTAMP
             ) USING iceberg
+            PARTITIONED BY (days(_ingested_at))
         """)
         records.writeTo(table).append()
         logger.info("Batch %d: %d rows written", batch_id, records.count())
@@ -51,4 +52,8 @@ if __name__ == "__main__":
     p.add_argument("--schema", required=True)
     p.add_argument("--trigger-secs", type=int, default=60)
     args = p.parse_args()
-    run_streaming(args.topic, args.table, json.loads(args.schema), args.trigger_secs)
+    try:
+        schema = json.loads(args.schema)
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"Invalid --schema JSON: {e}")
+    run_streaming(args.topic, args.table, schema, args.trigger_secs)
